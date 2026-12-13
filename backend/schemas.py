@@ -915,6 +915,8 @@ class AutoDigestResponse(BaseModel):
     format: str
     raw: str
     cached: bool
+    # "ready", or "preparing": the digest is being built in the background; ask again
+    status: str = "ready"
 
 
 # ─────────────────────────────────────────────────────────────

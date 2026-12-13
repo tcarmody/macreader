@@ -88,7 +88,7 @@ Key tables:
 - `article_chats` / `chat_messages`: Per-user per-article chat sessions
 - `article_briefs`: Newsletter-ready blurbs (length × tone variants)
 - `story_groups` / `story_group_members`: Same-event article deduplication
-- `digests`: Assembled auto-digest cache
+- `digests`: Assembled auto-digest cache, one per audience (`all` for admins, `public` for readers), with its sections
 - `saved_searches`: Per-user saved search queries
 - `settings`: Application settings (key/value)
 - `gmail_config`: Gmail OAuth credentials and label configuration (managed by `GmailRepository`)
@@ -119,7 +119,7 @@ Routes and their prefixes:
 - `GET /statistics/critic` — what the summary critic did (runs, outcomes, rates, latency, tokens), by why it ran; `CRITIC_SAMPLE_RATE` samples articles the gate skips
 - `POST /statistics/topics/cluster` — trigger AI topic clustering
 - `GET/POST /articles/{id}/chat` — per-article chat sessions
-- `GET /digest/auto` — auto-assembled daily/weekly digest
+- `GET /digest/auto` — auto-assembled daily/weekly digest. Served from the 2-hour cache; a cold cache returns `status: "preparing"` at once while a background build runs, and `DIGEST_WARM_INTERVAL_HOURS` (default 2) rebuilds today's for both audiences (`services/digest_warmer.py`). `refresh=true` is admin-only
 - `GET /digest/story-groups` — same-event article groupings
 - `POST /briefs/batch` — newsletter-ready blurbs (brief_generator)
 - `GET/POST /searches/saved` — per-user saved search queries

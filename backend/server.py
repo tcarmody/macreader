@@ -48,6 +48,7 @@ from .services.chat_service import ChatService
 from .rate_limit import setup_rate_limiting
 from .oauth import router as oauth_router, setup_oauth
 from .gmail import start_gmail_scheduler, stop_gmail_scheduler
+from .services.digest_warmer import digest_warmer
 
 logger = logging.getLogger(__name__)
 
@@ -184,11 +185,14 @@ async def lifespan(app: FastAPI):
 
         # Start Gmail polling scheduler
         await start_gmail_scheduler(state.db)
+        # Keep today's digest warm for admins and readers
+        digest_warmer.start()
 
     yield
 
     # Shutdown Gmail scheduler
     await stop_gmail_scheduler()
+    await digest_warmer.stop()
 
     # Shutdown
     if state.enhanced_fetcher:

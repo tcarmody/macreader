@@ -297,6 +297,11 @@ class DatabaseConnection:
 
                 CREATE INDEX IF NOT EXISTS idx_digests_period ON digests(period, created_at DESC);
             """)
+            # Who a cached digest was built for: 'all' (admins: every feed) or 'public'
+            # (readers: public feeds and featured articles); and its sections as JSON,
+            # so a cached digest shows its stories, not only its rendered text.
+            self._migrate_add_column(connection, "digests", "audience", "TEXT NOT NULL DEFAULT 'all'")
+            self._migrate_add_column(connection, "digests", "sections", "TEXT")
 
             # Newsletter briefs (length × tone variants for newsletter assembly)
             connection.executescript("""

@@ -112,6 +112,17 @@ immediately.
 
 ## Plan C — Fix Digest, then restore it to the reader
 
+**Done (2026-12-13).** The failure was a `TypeError` in scoring: feeds store publish
+times with a time zone, and `_select_articles` subtracted them from a naive
+`datetime.now()`, so any digest with articles to choose from returned 500. Tests had
+seeded naive times only; `test_digest_route.py` pins it with times as feeds give them.
+A second bug hid behind it: a cached digest came back with no sections, so the
+reader showed a title and no stories. Now cached digests keep their sections and
+there's a cache per audience (readers used to rebuild on every request); a cold
+cache answers "preparing" at once while a background build runs; a warmer rebuilds
+today's digest every two hours; and the Digest tab and Home CTA are back in the reader.
+The notes below are the original plan.
+
 **Status (2026-06-04):** Digest was **removed from the casual web reader** because
 it fails. Removal commit only touched the frontend reader surface
 (`web/src/components/casual/*`, `CasualView` type) — the backend `/digest/*`

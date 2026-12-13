@@ -63,6 +63,9 @@ class Config:
     # Share (0 to 1) of the articles the critic would skip (2,000 words or fewer, not a
     # newsletter) that it runs on anyway, to measure what it would do for them. Every
     # critic run is recorded; see GET /statistics/critic. 0 (the default) samples none.
+    # How often (hours) to rebuild today's digest in the background, for admins and
+    # readers, so the reader's Digest tab opens from the cache. 0 turns it off.
+    DIGEST_WARM_INTERVAL_HOURS: float = float(os.getenv("DIGEST_WARM_INTERVAL_HOURS", "2") or 0)
     CRITIC_SAMPLE_RATE: float = float(os.getenv("CRITIC_SAMPLE_RATE", "0") or 0)
 
     # Related Links (Exa Neural Search)
