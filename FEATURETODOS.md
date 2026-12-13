@@ -18,13 +18,14 @@ This document contains detailed implementation plans for future features in the 
 | Reading Statistics | ✅ Done | Statistics tab in Settings with summarization/reading/topic metrics |
 | Brief Generator | ✅ Done | Newsletter pipeline — generates blurbs in 3 lengths × 3 tones |
 | Story Groups | ✅ Done | Newsletter pipeline — semantic duplicate detection across feeds |
-| Auto-Digest | ✅ Done | Newsletter pipeline — automated digest from top stories per period |
+| Auto-Digest | ✅ Done | Newsletter pipeline — automated digest from top stories per period; the reader's Digest tab |
 | Article Sharing | ⚠️ Partial | ShareLink in context menu and article detail; full NSSharingService integration not built |
-| Draft Assembler | ❌ Not Started | Newsletter pipeline — formats selected articles into a publish-ready draft |
+| Draft Assembler | ➡️ Moved to Composer | Compiling a Composer collection into a draft |
 | Coverage Gap Analysis | ❌ Not Started | Newsletter pipeline — identifies story angles missing from a draft |
 | Onboarding & Discoverability | ✅ Done | Empty state CTAs, SmartTooltip/CoachMark system, Help Center with 18 articles |
 | Smart Folders | ❌ Not Started | |
-| Saved Searches | ❌ Not Started | |
+| Saved Searches | ⚠️ Partial | Backend and web; not in the Mac app |
+| Story Basket / Collections | ➡️ Moved to Composer | Composer's collections |
 | Article Tagging | ❌ Not Started | |
 | Reading Lists | ❌ Not Started | |
 | Feed Analytics | ❌ Not Started | |
@@ -286,7 +287,11 @@ CREATE TABLE notification_history (
 
 ---
 
-### 9. Saved Searches ❌ NOT STARTED
+### 9. Saved Searches ✅ DONE (backend and web; not in the Mac app)
+
+**Built:** the `saved_searches` table (`backend/database/saved_search_repository.py`), routes in
+`backend/routes/misc.py`, and a Saved Searches section in the web sidebar. The Mac app has no
+saved searches yet; the Swift changes below are what's left.
 
 **Goal:** Save and quickly access frequent search queries.
 
@@ -646,9 +651,8 @@ See [Section 19](#19-reading-statistics--done) for full implementation details.
 
 ### Next Up (High Value, Medium Effort)
 1. Article Sharing — full NSSharingService integration (ShareLink already exists)
-2. Draft Assembler — completes the newsletter pipeline
+2. Saved Searches in the Mac app (backend and web are done)
 3. Smart Folders
-4. Saved Searches
 
 ### Organization (Medium Value, Medium Effort)
 6. Article Tagging
@@ -700,10 +704,15 @@ Brief Generator ✅, Story Groups ✅, and Auto-Digest ✅ are fully implemented
 (`backend/services/brief_generator.py`, `story_groups.py`, `auto_digest.py`;
 routes at `/briefs/batch`, `/digest/story-groups`, `/digest/auto`).
 
-Draft Assembler and Coverage Gap Analysis are not started. The full technical
+Assembling an issue moved to [Composer](https://github.com/tcarmody/composer): its
+collections are the Story Basket, compiling a collection is the Draft Assembler, and promoting
+an article sends its briefs along. Coverage Gap Analysis is not started. The full technical
 design for all five newsletter pipeline features lives in **NEWSLETTER_FEATURES_PLAN.md**.
 
-### Draft Assembler ❌ NOT STARTED
+### Draft Assembler ➡️ MOVED TO COMPOSER
+
+Built in Composer instead: a collection compiles into a draft, quoting each item's newsletter
+brief when it has one. The design below is kept for reference.
 
 Takes a list of article IDs and produces a complete formatted newsletter draft:
 section headers, per-article briefs (via Brief Generator), intro, and outro —
@@ -766,7 +775,11 @@ No new DB table — ephemeral results, 30min memory cache keyed on sorted articl
 
 ---
 
-### Auto-Digest ❌ NOT STARTED
+### Auto-Digest ✅ DONE
+
+Built as `backend/services/auto_digest.py` and `GET /digest/auto`, with a cache per audience,
+a background warmer (`DIGEST_WARM_INTERVAL_HOURS`), and the reader's Digest tab. It renders the
+digest itself rather than through a Draft Assembler. The design below is kept for reference.
 
 Given a time period, automatically selects the most noteworthy stories, deduplicates,
 groups by topic, and assembles a ready-to-read digest — without the editor picking articles.
@@ -801,7 +814,10 @@ simultaneously (weekly brief + monthly deep-dive). Deadline tracking per issue.
 
 ---
 
-### Story Basket / Collections ❌ NOT STARTED
+### Story Basket / Collections ➡️ MOVED TO COMPOSER
+
+Built in Composer as collections: ordered, reorderable sets of promoted articles, notes, and
+drafts. The hints below are kept for reference.
 
 Named, ordered collections of articles tied to a specific issue. Reorder by
 drag. See total reading time and estimated word count for the assembled issue.

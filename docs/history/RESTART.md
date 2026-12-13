@@ -1,5 +1,7 @@
 # RESTART: RSS Reader Redesign from First Principles
 
+> **History.** This is the plan DataPoints was rebuilt from, kept for its reasoning. The code has moved on (it's no longer 2,500 lines, and the LLM layer lives in datapoints-common); for how things are now, read [CLAUDE.md](../../CLAUDE.md) and [DOCTRINE.md](../../DOCTRINE.md).
+
 This document outlines how to rebuild the RSS reader with lessons learned from the current implementation. It preserves valuable features (semantic caching, JavaScript rendering, paywall bypass) while dramatically simplifying the architecture and improving the user experience.
 
 ---
