@@ -187,3 +187,54 @@ def test_a_reader_with_no_public_stories_gets_an_empty_digest_not_preparing_fore
     asyncio.run(service.generate(period="today", admin=False))
     d = service.cached("today", admin=False)
     assert d is not None and d.story_count == 0
+
+
+def test_a_failed_build_is_an_error_not_preparing_forever(client, monkeypatch):
+    _seed(state.db)
+    service = make_service(MockProvider(), state.db)
+
+    async def boom(**kw):
+        raise RuntimeError("invalid x-api-key")
+
+    service.generate = boom
+    monkeypatch.setattr(state, "auto_digest_service", service)
+
+    assert client.get("/digest/auto?period=today").json()["status"] == "preparing"
+    for _ in range(50):
+        r = client.get("/digest/auto?period=today")
+        if r.status_code != 200:
+            break
+        time.sleep(0.05)
+    assert r.status_code == 503
+    # Readers get a plain message, not the provider's error
+    assert "couldn't be built" in r.json()["detail"]
+    assert "x-api-key" not in r.json()["detail"]
+
+
+def test_after_the_hold_a_request_tries_building_again(client, monkeypatch):
+    from backend.services import auto_digest
+
+    _seed(state.db)
+    service = make_service(MockProvider(), state.db)
+    real_generate = service.generate
+    calls = {"n": 0}
+
+    async def flaky(**kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("LLM down")
+        return await real_generate(**kw)
+
+    service.generate = flaky
+    monkeypatch.setattr(state, "auto_digest_service", service)
+    monkeypatch.setattr(auto_digest, "_FAILED_BUILD_HOLD_SECONDS", 0)
+
+    client.get("/digest/auto?period=today")          # starts the build that fails
+    for _ in range(50):
+        if service._failed_at:
+            break
+        time.sleep(0.05)
+    assert service._failed_at
+    ready = _wait_ready(client, "/digest/auto?period=today")
+    assert ready["story_count"] >= 1
+    assert service._failed_at == {}                  # a good build clears the failure

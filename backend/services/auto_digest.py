@@ -15,6 +15,7 @@ Pipeline:
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
@@ -38,6 +39,9 @@ _MIN_CLUSTERS = 5
 _MIN_STORIES = 5
 # Cache TTL for digests (seconds)
 _CACHE_MAX_AGE_HOURS = 2
+# After a background build fails, requests get an error for this long rather than
+# starting another build at once (and saying "preparing" indefinitely)
+_FAILED_BUILD_HOLD_SECONDS = 300
 
 
 # ─── Domain objects ──────────────────────────────────────────────────────────
@@ -133,6 +137,8 @@ class AutoDigestService:
         # Builds running in the background, by (period, audience, tone, length, format),
         # so a burst of cold requests and the warmer share one build
         self._building: dict[tuple, asyncio.Task] = {}
+        # When each key's last background build failed (monotonic seconds)
+        self._failed_at: dict[tuple, float] = {}
 
     # ─── Cache and background builds ─────────────────────────────────────────
 
@@ -145,10 +151,21 @@ class AutoDigestService:
             return self._from_db_digest(row)
         return None
 
+    @staticmethod
+    def _key(period, admin, tone, brief_length, format) -> tuple:
+        return (period, _audience(admin), tone, brief_length, format)
+
+    def recently_failed(self, period: str, *, admin: bool, tone: str = "neutral",
+                        brief_length: str = "short", format: str = "markdown") -> bool:
+        """Whether the last background build for these settings failed in the last few
+        minutes. The route answers with an error then, instead of "preparing"."""
+        failed = self._failed_at.get(self._key(period, admin, tone, brief_length, format))
+        return failed is not None and time.monotonic() - failed < _FAILED_BUILD_HOLD_SECONDS
+
     def build(self, period: str, *, admin: bool, tone: str = "neutral",
               brief_length: str = "short", format: str = "markdown") -> asyncio.Task:
         """Build and cache a digest in the background, or join the build already running."""
-        key = (period, _audience(admin), tone, brief_length, format)
+        key = self._key(period, admin, tone, brief_length, format)
         task = self._building.get(key)
         if task is None or task.done():
             task = asyncio.create_task(self._build(key, period, admin, tone, brief_length, format))
@@ -157,10 +174,13 @@ class AutoDigestService:
 
     async def _build(self, key, period, admin, tone, brief_length, format) -> "Digest | None":
         try:
-            return await self.generate(period=period, tone=tone, brief_length=brief_length,
-                                       format=format, force_refresh=True, admin=admin)
+            digest = await self.generate(period=period, tone=tone, brief_length=brief_length,
+                                         format=format, force_refresh=True, admin=admin)
+            self._failed_at.pop(key, None)
+            return digest
         except Exception:
             logger.exception("Building the %s digest (%s) failed", period, _audience(admin))
+            self._failed_at[key] = time.monotonic()
             return None
         finally:
             if self._building.get(key) is asyncio.current_task():
