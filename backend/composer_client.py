@@ -11,6 +11,7 @@ which Composer's routes use as their request and response models.
 
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import httpx
@@ -23,7 +24,7 @@ from dpcommon.ingest import (
 from pydantic import ValidationError
 
 from .config import Config
-from .database.models import DBArticle
+from .database.models import DBArticle, DBBrief
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ def is_configured() -> bool:
     return bool(Config.COMPOSER_URL)
 
 
-def _build_payload(article: DBArticle) -> dict:
+def _build_payload(article: DBArticle, briefs: Sequence[DBBrief] = ()) -> dict:
     keywords: list[str] = []
     if article.extracted_keywords:
         try:
@@ -109,6 +110,12 @@ def _build_payload(article: DBArticle) -> dict:
         "keywords": keywords,
         "related_links": related_links,
         "metadata": metadata,
+        # Composer compiles with these in place of the summary
+        "briefs": [
+            {"length": b.length, "tone": b.tone, "content": b.content}
+            for b in briefs
+            if b.content and b.content.strip()
+        ],
     }
     # Built through the shared contract model, so a payload Composer would
     # reject fails here first
@@ -118,13 +125,14 @@ def _build_payload(article: DBArticle) -> dict:
 async def promote_article(
     article: DBArticle,
     *,
+    briefs: Sequence[DBBrief] = (),
     client: httpx.AsyncClient | None = None,
 ) -> PromotionResult:
-    """POST the article to Composer's ingest endpoint."""
+    """POST the article, with any newsletter briefs it has, to Composer's ingest endpoint."""
     if not is_configured():
         raise ComposerError("Composer integration is not configured")
 
-    payload = _build_payload(article)
+    payload = _build_payload(article, briefs)
     headers = {"Content-Type": "application/json"}
     if Config.COMPOSER_INGEST_KEY:
         headers[INGEST_KEY_HEADER] = Config.COMPOSER_INGEST_KEY

@@ -7,8 +7,13 @@ import pytest
 
 from backend import composer_client
 from backend.config import Config, state
-from backend.database.models import DBArticle
+from backend.database.models import DBArticle, DBBrief
 from datetime import datetime
+
+
+def _brief(length="short", tone="neutral", content="A brief.") -> DBBrief:
+    return DBBrief(id=1, article_id=42, length=length, tone=tone, content=content,
+                   model_used=None, created_at=datetime(2026, 4, 10))
 
 
 def _fake_article(**overrides) -> DBArticle:
@@ -133,7 +138,7 @@ def test_promote_route_success_marks_db_and_returns_ids(
     test_client, data = client_with_data
     monkeypatch.setattr(Config, "COMPOSER_URL", "https://composer.test")
 
-    async def fake_promote(article, *, client=None):
+    async def fake_promote(article, *, briefs=(), client=None):
         return composer_client.PromotionResult(
             composer_id="cmp-item-xyz",
             composer_url="composer://item/cmp-item-xyz",
@@ -184,7 +189,8 @@ def test_payload_reproduces_shared_contract_fixture():
         featured_image=expected["metadata"]["featured_image"],
         feed_name=expected["metadata"]["feed_name"],
     )
-    assert composer_client._build_payload(article) == expected
+    briefs = [_brief(b["length"], b["tone"], b["content"]) for b in expected["briefs"]]
+    assert composer_client._build_payload(article, briefs) == expected
 
 
 def test_payload_declares_contract_version():
@@ -200,3 +206,30 @@ async def test_promote_article_rejects_response_outside_contract(monkeypatch):
     async with httpx.AsyncClient(transport=transport) as client:
         with pytest.raises(composer_client.ComposerError, match="Invalid Composer response"):
             await composer_client.promote_article(_fake_article(), client=client)
+
+
+def test_payload_carries_briefs_and_skips_blank_ones():
+    payload = composer_client._build_payload(
+        _fake_article(), [_brief(), _brief("sentence", "analytical", "  ")]
+    )
+    assert payload["briefs"] == [{"length": "short", "tone": "neutral", "content": "A brief."}]
+    assert composer_client._build_payload(_fake_article())["briefs"] == []
+
+
+def test_promote_route_sends_the_articles_briefs(client_with_data, monkeypatch):
+    test_client, data = client_with_data
+    monkeypatch.setattr(Config, "COMPOSER_URL", "https://composer.test")
+    article_id = data["article_ids"][0]
+    state.db.briefs.upsert(article_id, "short", "neutral", "Stored brief.", model_used=None)
+    sent = {}
+
+    async def fake_promote(article, *, briefs=(), client=None):
+        sent["briefs"] = [(b.length, b.tone, b.content) for b in briefs]
+        return composer_client.PromotionResult(
+            composer_id="cmp-item-xyz", composer_url="composer://item/cmp-item-xyz",
+            already_existed=False,
+        )
+
+    monkeypatch.setattr(composer_client, "promote_article", fake_promote)
+    assert test_client.post(f"/articles/{article_id}/promote").status_code == 200
+    assert sent["briefs"] == [("short", "neutral", "Stored brief.")]
