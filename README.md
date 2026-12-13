@@ -215,6 +215,7 @@ macreader/
 | `GET /statistics/reading-stats` | Reading and summarization statistics |
 | `POST /statistics/topics/cluster` | Trigger topic clustering |
 | `GET /statistics/topics/trends` | Historical topic trends |
+| `GET /statistics/critic` | What the summary critic did: runs, outcomes, rates, latency, and tokens (set `CRITIC_SAMPLE_RATE` to sample short articles too) |
 | `GET /status` | Health check |
 | `GET /auth/status` | OAuth status |
 | `GET /auth/login/{provider}` | OAuth login (google/github) |

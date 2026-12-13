@@ -6,7 +6,7 @@ The critic pipeline runs after step 1 only when `_should_use_critic` returns `Tr
 - Word count > 2000
 - `content_type == "newsletter"`
 
-For all other articles, step 1's output is used directly. The critic always uses FAST tier (Haiku).
+For all other articles, step 1's output is used directly, unless `CRITIC_SAMPLE_RATE` picks it (see section 4). The critic runs on STANDARD tier (Sonnet 5.5), the same tier as a long article's first pass, not Haiku.
 
 ## Goal
 
@@ -58,7 +58,7 @@ This lets the critic self-calibrate without needing separate prompts. The existi
 
 ### 4. Measure before and after
 
-Before enabling globally, collect data on how often the critic actually changes things. Add a `critic_revised` boolean column to the articles table (or store in the existing `model_used` field as `"fast+critic"` vs `"standard+critic"`).
+**Built.** Every critic run is recorded in the `critic_runs` table: why it ran (`long`, `newsletter`, or `sampled`), the outcome (`revised` when the summary or key points changed, `headline` when only the headline did, `unchanged`, or `failed`), the critic's `revisions_made`, latency, and tokens. `CRITIC_SAMPLE_RATE` (0 to 1, default 0) also runs the critic on that share of the articles the gate skips, so the `sampled` figures show what it would do for them before the gate comes off. `GET /statistics/critic` (admin) reports runs, outcomes, rates, and average latency and tokens, overall and by reason, over all time and the last 30 days.
 
 Track:
 - **Revision rate**: What percentage of articles get revised? If it's < 10%, the critic is mostly rubber-stamping and the cost isn't justified for short articles.
@@ -67,6 +67,8 @@ Track:
 
 ### 5. Cost projection
 
+These figures assumed the critic ran on Haiku. It runs on Sonnet 5.5, so they understate its cost by several times. Redo them from the measured average tokens per run in `GET /statistics/critic`.
+
 Current (critic on ~20% of articles):
 - 100 articles/day: ~$0.07 (80 single-pass + 20 two-pass)
 
@@ -74,12 +76,12 @@ Proposed (critic on 100% of articles):
 - 100 articles/day: ~$0.15 (100 two-pass)
 - 1,000 articles/day: ~$1.50
 
-The critic call is cheap (Haiku, ~300 input tokens from step 1 output + cached system/instruction prompts, ~200 output tokens). The main cost is the extra API call latency, not dollars.
+The critic call was estimated as cheap (on Haiku, ~300 input tokens from step 1 output + cached system/instruction prompts, ~200 output tokens). The main cost is the extra API call latency, not dollars.
 
 ### 6. Rollout sequence
 
-**Phase 1 — Measure (no code change needed)**
-Turn on logging of `revisions_made` from the critic for the current long/newsletter population. Run for a week. Confirm the critic is making meaningful changes > 50% of the time.
+**Phase 1 — Measure**
+Set `CRITIC_SAMPLE_RATE` (0.2, say) and run for a week. In `GET /statistics/critic`, confirm the critic makes meaningful changes (`revision_rate`) more than half the time on long articles and newsletters, and see what it does on the `sampled` short ones.
 
 **Phase 2 — Remove gate, keep headline in step 1**
 Change `_should_use_critic` to `return True`. This is a one-line change. Step 1 still generates a headline (wasted work but zero risk). Run for a week with the revision rate metric. If the critic revises < 10% of short articles, reconsider.
@@ -94,8 +96,6 @@ Remove `_should_use_critic`, `_extract_content_type`, and the content-type gate.
 
 - `backend/summarizer.py` — Gate removal, prompt changes, fallback logic
 - `backend/tests/test_summarizer.py` — Update trigger tests, add short-article critic tests
-- `backend/database/connection.py` — Optional: add `critic_revised` column for metrics
-- `backend/database/article_repository.py` — Optional: store revision flag
 
 ## Risks
 

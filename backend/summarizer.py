@@ -5,13 +5,16 @@ The prompts, the request, and the parser are dpcommon's (`dpcommon.summarize`),
 shared with Composer; edit the prompts there. This module adds what only
 DataPoints does:
 - Automatic model selection (standard for long or technical articles)
-- The critic pass on long articles and newsletters
+- The critic pass on long articles and newsletters, and on a sample of the rest
+  (CRITIC_SAMPLE_RATE), each run recorded for GET /statistics/critic
 - Cache integration
 """
 
-from dataclasses import dataclass
+import random
+import time
+from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from dpcommon import summarize as shared
 from dpcommon.llm import LLMProvider, AnthropicProvider
@@ -40,6 +43,42 @@ class Summary:
     cached: bool = False
 
 
+@dataclass
+class CriticRun:
+    """One critic pass: why it ran and what it changed. Recorded in critic_runs."""
+    url: str
+    # Why it ran: "long" (over 2,000 words), "newsletter", or "sampled"
+    # (CRITIC_SAMPLE_RATE picked an article the gate would have skipped)
+    reason: str
+    word_count: int
+    content_type: str | None
+    draft_tier: str              # the first pass's tier: "fast" or "standard"
+    critic_model: str
+    # "revised" (summary or key points changed), "headline" (only the headline
+    # changed), "unchanged", or "failed" (the first pass was used)
+    outcome: str
+    headline_changed: bool = False
+    summary_changed: bool = False
+    key_points_changed: bool = False
+    revisions: list[str] = field(default_factory=list)
+    error: str | None = None
+    latency_ms: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass
+class _CriticResult:
+    """What a critic call returned and took."""
+    text: str | None             # None: the critic failed
+    model: str
+    revisions: list[str]
+    error: str | None
+    latency_ms: int
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 class Summarizer:
     """LLM-powered article summarizer with multi-provider support."""
 
@@ -65,6 +104,8 @@ class Summarizer:
         cache: "TieredCache | None" = None,
         default_model: Model = Model.SONNET,
         critic_enabled: bool = True,
+        critic_sample_rate: float = 0.0,
+        record_critic: Callable[[CriticRun], None] | None = None,
     ):
         """
         Initialize summarizer with an LLM provider.
@@ -74,11 +115,16 @@ class Summarizer:
             cache: Optional cache for storing summaries
             default_model: Default model tier for simple content
             critic_enabled: Enable critic step for long articles and newsletters
+            critic_sample_rate: Share (0 to 1) of the other articles the critic
+                also runs on, to measure what it would do for them
+            record_critic: Called with each critic run; a failure is ignored
         """
         self.provider = provider
         self.cache = cache
         self.default_model = default_model
         self.critic_enabled = critic_enabled
+        self.critic_sample_rate = min(max(critic_sample_rate, 0.0), 1.0)
+        self.record_critic = record_critic
 
     def summarize(
         self,
@@ -134,12 +180,14 @@ class Summarizer:
 
         # Check if critic step should run
         content_type = self._extract_content_type(response.text)
-        if self.critic_enabled and self._should_use_critic(content, content_type):
+        reason = self._critic_reason(content, content_type) if self.critic_enabled else None
+        if reason:
             critic_result = self._run_critic(response.text, title, url)
-            if critic_result:
-                summary = self._parse_response(critic_result, model, title, url)
-            else:
-                summary = self._parse_response(response.text, model, title, url)
+            draft = self._parse_response(response.text, model, title, url)
+            summary = (self._parse_response(critic_result.text, model, title, url)
+                       if critic_result.text else draft)
+            self._record(critic_result, draft, summary, url=url, reason=reason,
+                         content=content, content_type=content_type, tier=model_tier)
         else:
             summary = self._parse_response(response.text, model, title, url)
 
@@ -233,17 +281,59 @@ class Summarizer:
             return True
         return False
 
-    def _run_critic(self, step1_response: str, title: str, url: str) -> str | None:
+    def _critic_reason(self, content: str, content_type: str | None) -> str | None:
+        """Why the critic runs on this article, or None if it doesn't."""
+        if self._should_use_critic(content, content_type):
+            return "long" if len(content.split()) > 2000 else "newsletter"
+        if self.critic_sample_rate and random.random() < self.critic_sample_rate:
+            return "sampled"
+        return None
+
+    def _record(self, result: _CriticResult, draft: Summary, final: Summary, *,
+                url: str, reason: str, content: str, content_type: str | None,
+                tier: ModelTier) -> None:
+        """Hand the run to record_critic. Never lets recording fail a summary."""
+        if self.record_critic is None:
+            return
+        if result.text is None:
+            outcome, changes = "failed", (False, False, False)
+        else:
+            changes = (
+                final.one_liner != draft.one_liner,
+                final.full_summary != draft.full_summary,
+                final.key_points != draft.key_points,
+            )
+            outcome = ("revised" if changes[1] or changes[2]
+                       else "headline" if changes[0] else "unchanged")
+        run = CriticRun(
+            url=url, reason=reason, word_count=len(content.split()),
+            content_type=content_type, draft_tier=tier.value, critic_model=result.model,
+            outcome=outcome, headline_changed=changes[0], summary_changed=changes[1],
+            key_points_changed=changes[2], revisions=result.revisions, error=result.error,
+            latency_ms=result.latency_ms, input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+        )
+        try:
+            self.record_critic(run)
+        except Exception as e:  # noqa: BLE001
+            print(f"Couldn't record the critic run: {e}")
+
+    def _run_critic(self, step1_response: str, title: str, url: str) -> _CriticResult:
         """
         Run critic evaluation on step 1 output.
 
-        Returns revised response text, or None on failure.
+        Returns the revised response text (None on failure), with what the run took.
         """
         dynamic_content = f"Original article title: {title}\nURL: {url}\n\nFirst-pass summary:\n{step1_response}"
 
         # The critic rewrites prose the first pass already produced, so it runs
         # on the same tier as the draft rather than a cheaper one.
         critic_model = self.provider.get_model_for_tier(ModelTier.STANDARD)
+        started = time.monotonic()
+        response = None
+
+        def took() -> int:
+            return int((time.monotonic() - started) * 1000)
 
         try:
             if isinstance(self.provider, AnthropicProvider):
@@ -271,16 +361,28 @@ class Summarizer:
 
             # Log revisions for observability
             revisions = data.get("revisions_made", [])
+            if not isinstance(revisions, list):
+                revisions = [revisions]
+            revisions = [str(r) for r in revisions]
             if revisions:
                 print(f"Critic made {len(revisions)} revision(s): {revisions}")
             else:
                 print("Critic: no revisions to summary, headline updated")
 
-            return response.text
+            return _CriticResult(
+                text=response.text, model=critic_model, revisions=revisions, error=None,
+                latency_ms=took(), input_tokens=response.input_tokens,
+                output_tokens=response.output_tokens,
+            )
 
         except Exception as e:
             print(f"Critic step failed, using original summary: {e}")
-            return None
+            return _CriticResult(
+                text=None, model=critic_model, revisions=[], error=str(e)[:500],
+                latency_ms=took(),
+                input_tokens=getattr(response, "input_tokens", 0) or 0,
+                output_tokens=getattr(response, "output_tokens", 0) or 0,
+            )
 
     def _parse_response(self, text: str, model: Model, title: str = "", url: str = "") -> Summary:
         """Parse LLM response (JSON, or the older prose format) into structured Summary."""
@@ -318,9 +420,12 @@ def create_summarizer(
     provider: LLMProvider,
     cache: "TieredCache | None" = None,
     critic_enabled: bool = True,
+    critic_sample_rate: float = 0.0,
+    record_critic: Callable[[CriticRun], None] | None = None,
 ) -> Summarizer:
     """Factory function to create a Summarizer instance."""
-    return Summarizer(provider=provider, cache=cache, critic_enabled=critic_enabled)
+    return Summarizer(provider=provider, cache=cache, critic_enabled=critic_enabled,
+                      critic_sample_rate=critic_sample_rate, record_critic=record_critic)
 
 
 # Backwards compatibility: create summarizer from API key (uses Anthropic)

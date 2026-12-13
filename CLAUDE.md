@@ -56,7 +56,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 - **Tiered caching**: Memory LRU + disk cache in `backend/cache.py`
 - **Full-text search**: Tantivy (Rust-based, via `tantivy-py`) as primary; SQLite FTS5 as fallback. Kept in sync on every article write, but **not** rebuilt on startup — a full rebuild runs only via `POST /admin/search/rebuild` or with `SEARCH_REBUILD_ON_START=true` (off by default; a large rebuild can fill the volume and wedge SQLite). The index directory is version-stamped, so a schema change discards it and search silently degrades to FTS5 until a rebuild runs. Matching layers: `en_stem` stemming, `phrase_prefix` on the trailing term, and fuzzy against the unstemmed `keywords_raw` field. See DOCTRINE.md for rationale.
 - **Site extractors**: Per-site content extraction in `backend/site_extractors/`; auto-detected from URL
-- **Summarizer**: Two-pass critic pipeline in `backend/summarizer.py` (generate → critic for articles >2,000 words and newsletters). The prompts, request, and parser are `dpcommon.summarize`, shared with Composer: edit the prompts in datapoints-common.
+- **Summarizer**: Two-pass critic pipeline in `backend/summarizer.py` (generate → critic for articles >2,000 words and newsletters, plus a `CRITIC_SAMPLE_RATE` share of the rest; each run is recorded in `critic_runs`). The prompts, request, and parser are `dpcommon.summarize`, shared with Composer: edit the prompts in datapoints-common.
 - **Background tasks**: FastAPI `BackgroundTasks` for related-link fetching and summarization; `backend/tasks.py` for task functions
 
 ### Web Frontend
@@ -116,6 +116,7 @@ Routes and their prefixes:
 - `GET/POST /notifications/rules` — smart notification rule management
 - `GET /statistics/reading-stats` — reading + summarization stats
 - `GET /statistics/topics/current` — topics from most recent clustering run (used by sidebar)
+- `GET /statistics/critic` — what the summary critic did (runs, outcomes, rates, latency, tokens), by why it ran; `CRITIC_SAMPLE_RATE` samples articles the gate skips
 - `POST /statistics/topics/cluster` — trigger AI topic clustering
 - `GET/POST /articles/{id}/chat` — per-article chat sessions
 - `GET /digest/auto` — auto-assembled daily/weekly digest

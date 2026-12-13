@@ -24,7 +24,7 @@ from .search import SearchIndex
 from .cache import create_cache
 from .feed_parser import FeedParser
 from .fetcher import Fetcher
-from .summarizer import Summarizer
+from .services.summarizer_selection import new_summarizer
 from .services.auto_digest import AutoDigestService
 from .services.brief_generator import BriefGenerator
 from .services.story_groups import StoryGroupService
@@ -141,7 +141,7 @@ async def lifespan(app: FastAPI):
         )
 
         if state.provider:
-            state.summarizer = Summarizer(provider=state.provider, cache=state.cache)
+            state.summarizer = new_summarizer(state.provider)
             state.clusterer = Clusterer(provider=state.provider, cache=state.cache)
             state.chat_service = ChatService(db=state.db, provider=state.provider)
             state.brief_generator = BriefGenerator(provider=state.provider, cache=state.cache)
@@ -309,7 +309,7 @@ async def inject_api_keys_from_headers(request: Request, call_next):
             workspace_id=config.ANTHROPIC_WORKSPACE_ID,
         )
         if state.provider:
-            state.summarizer = Summarizer(provider=state.provider, cache=state.cache)
+            state.summarizer = new_summarizer(state.provider)
             state.clusterer = Clusterer(provider=state.provider, cache=state.cache)
             state.chat_service = ChatService(db=state.db, provider=state.provider)
             state.brief_generator = BriefGenerator(provider=state.provider, cache=state.cache)

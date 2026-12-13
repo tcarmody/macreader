@@ -60,6 +60,10 @@ class Config:
 
     # Optional: override the default model for the selected provider
     LLM_MODEL: str = os.getenv("LLM_MODEL", "")
+    # Share (0 to 1) of the articles the critic would skip (2,000 words or fewer, not a
+    # newsletter) that it runs on anyway, to measure what it would do for them. Every
+    # critic run is recorded; see GET /statistics/critic. 0 (the default) samples none.
+    CRITIC_SAMPLE_RATE: float = float(os.getenv("CRITIC_SAMPLE_RATE", "0") or 0)
 
     # Related Links (Exa Neural Search)
     EXA_API_KEY: str = os.getenv("EXA_API_KEY", "")

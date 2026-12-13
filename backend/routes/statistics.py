@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, HTTPException
 
 from ..auth import verify_api_key, require_admin
-from ..config import state, get_db
+from ..config import config, state, get_db
 from ..database import Database
 from ..schemas import (
     ReadingStatsResponse,
@@ -239,3 +239,17 @@ async def get_topic_trends(
         ],
         days=days
     )
+
+
+@router.get("/critic")
+async def get_critic_stats(db: Annotated[Database, Depends(get_db)]) -> dict:
+    """What the summarizer's critic pass did, for deciding whether to run it on every
+    article: runs, outcomes (revised, headline only, unchanged, failed), rates, and
+    average latency and tokens, overall and by why it ran (long, newsletter, or
+    sampled), over all time and the last 30 days. `sample_rate` is CRITIC_SAMPLE_RATE:
+    the "sampled" figures are what the critic does for the articles it now skips."""
+    return {
+        "sample_rate": config.CRITIC_SAMPLE_RATE,
+        "all_time": db.critic.stats(),
+        "last_30_days": db.critic.stats(days=30),
+    }
