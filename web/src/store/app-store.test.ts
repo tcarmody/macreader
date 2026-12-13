@@ -15,7 +15,6 @@ describe('useAppStore', () => {
       currentView: 'feeds',
       groupBy: 'none',
       sortBy: 'newest',
-      hideRead: false,
       searchQuery: '',
       isSearching: false,
       featureUsage: {
