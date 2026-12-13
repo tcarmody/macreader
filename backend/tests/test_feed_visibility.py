@@ -182,6 +182,7 @@ def test_statistics_admin_only(vis):
     assert client.get("/statistics/reading-stats").status_code == 403
     assert client.get("/statistics/topics/current").status_code == 403
     assert client.get("/statistics/topics/trends").status_code == 403
+    assert client.get("/statistics/critic").status_code == 403
     # Admins pass the gate. (reading-stats has an unrelated latent bug querying the
     # dropped articles.is_read column, so assert against a working stats endpoint.)
     act_as(ids["admin_id"])

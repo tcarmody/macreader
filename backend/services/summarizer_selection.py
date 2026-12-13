@@ -16,9 +16,25 @@ import logging
 from dpcommon.llm import create_provider
 
 from ..config import config, state
-from ..summarizer import Summarizer
+from ..summarizer import CriticRun, Summarizer
 
 logger = logging.getLogger(__name__)
+
+
+def _record_critic(run: CriticRun) -> None:
+    if state.db is not None:
+        state.db.critic.record(run)
+
+
+def new_summarizer(provider) -> Summarizer:
+    """A summarizer for `provider` that samples the critic per CRITIC_SAMPLE_RATE and
+    records every critic run."""
+    return Summarizer(
+        provider=provider,
+        cache=state.cache,
+        critic_sample_rate=config.CRITIC_SAMPLE_RATE,
+        record_critic=_record_critic,
+    )
 
 PROVIDER_KEYS = {
     "anthropic": lambda: config.ANTHROPIC_API_KEY,
@@ -71,7 +87,7 @@ def select_summarizer(header_value: str | None = None) -> Summarizer | None:
             return default
         if len(_cache) >= _MAX_CACHED:
             _cache.pop(next(iter(_cache)))
-        summarizer = Summarizer(provider=provider, cache=state.cache)
+        summarizer = new_summarizer(provider)
         _cache[cache_key] = summarizer
     return summarizer
 

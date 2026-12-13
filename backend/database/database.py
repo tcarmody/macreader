@@ -27,6 +27,7 @@ from .statistics_repository import StatisticsRepository
 from .user_repository import UserRepository
 from .user_article_state_repository import UserArticleStateRepository
 from .saved_search_repository import SavedSearchRepository
+from .critic_repository import CriticRepository
 from .models import DBArticle, DBFeed, DBNotificationRule, DBNotificationHistory
 
 
@@ -78,6 +79,9 @@ class Database:
 
         # Saved search repository (per-user persistent queries)
         self.saved_searches = SavedSearchRepository(self._connection)
+
+        # What the summarizer's critic pass did (GET /statistics/critic)
+        self.critic = CriticRepository(self._connection)
 
     def set_search(self, search: "SearchIndex"):
         """Attach the Tantivy search index. Called once after startup rebuild."""

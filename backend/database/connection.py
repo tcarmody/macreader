@@ -314,6 +314,32 @@ class DatabaseConnection:
                 CREATE INDEX IF NOT EXISTS idx_article_briefs_article_id ON article_briefs(article_id);
             """)
 
+            # Critic runs: each time the summarizer's critic pass ran, why, and what it
+            # changed, for GET /statistics/critic. See CriticRun in summarizer.py.
+            connection.executescript("""
+                CREATE TABLE IF NOT EXISTS critic_runs (
+                    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+                    url                TEXT    NOT NULL,
+                    reason             TEXT    NOT NULL CHECK(reason IN ('long','newsletter','sampled')),
+                    word_count         INTEGER NOT NULL DEFAULT 0,
+                    content_type       TEXT,
+                    draft_tier         TEXT,
+                    critic_model       TEXT,
+                    outcome            TEXT    NOT NULL CHECK(outcome IN ('revised','headline','unchanged','failed')),
+                    headline_changed   INTEGER NOT NULL DEFAULT 0,
+                    summary_changed    INTEGER NOT NULL DEFAULT 0,
+                    key_points_changed INTEGER NOT NULL DEFAULT 0,
+                    revisions          TEXT    NOT NULL DEFAULT '[]',
+                    error              TEXT,
+                    latency_ms         INTEGER NOT NULL DEFAULT 0,
+                    input_tokens       INTEGER NOT NULL DEFAULT 0,
+                    output_tokens      INTEGER NOT NULL DEFAULT 0,
+                    created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_critic_runs_created ON critic_runs(created_at);
+            """)
+
             # Saved searches (per-user persistent search queries)
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS saved_searches (
