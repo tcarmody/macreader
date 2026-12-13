@@ -2,7 +2,7 @@
 
 This document details the system prompt and default user prompt used for article summarization. These prompts are designed for AI/technology news summarization targeting software developers.
 
-> **Source of truth is `backend/summarizer.py`.** The System Prompt section below is kept in sync with `Summarizer.SYSTEM_PROMPT`. The sections after it ("Default User Prompt" and the alternative styles) describe earlier and optional prompt designs and have drifted from the shipped `INSTRUCTION_PROMPT` / `CRITIC_PROMPT` — read them as background, not as what runs.
+> **Source of truth is `dpcommon.summarize`** (`src/dpcommon/summarize/prompts.py` in datapoints-common), which DataPoints and Composer share. The System Prompt section below is kept in sync with its `SYSTEM_PROMPT`. The sections after it ("Default User Prompt" and the alternative styles) describe earlier and optional prompt designs and have drifted from the shipped `INSTRUCTION_PROMPT` / `CRITIC_PROMPT` — read them as background, not as what runs.
 
 ---
 
@@ -310,6 +310,9 @@ Style guidelines:
 
 ## Source
 
-These prompts are implemented in `backend/summarizer.py`:
-- `Summarizer.SYSTEM_PROMPT` — the system prompt as a class constant
-- `Summarizer._build_prompt()` — generates the user prompt with article content
+The prompts live in datapoints-common's `src/dpcommon/summarize/prompts.py` (`SYSTEM_PROMPT`,
+`INSTRUCTION_PROMPT`, `CRITIC_PROMPT`), shared by DataPoints and Composer. `dpcommon.summarize`
+also builds the article block (`build_article_content`), sends the request (`request_summary`),
+and parses the reply (`parse_summary`). DataPoints' `backend/summarizer.py` adds model selection,
+the critic pass, and the cache. A prompt change ships as a dpcommon release; each app then bumps
+its `[tool.uv.sources]` tag and runs `uv lock`.

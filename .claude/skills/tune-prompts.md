@@ -10,9 +10,9 @@ Iterate on the AI summarization prompts in this project. The goal is to make tar
 
 ## Prompt locations
 
-The prompts live in two files:
+The prompts live in two places:
 
-1. **Summarizer** (`backend/summarizer.py`):
+1. **Summarizer** — in dpcommon, shared with Composer: `../datapoints-common/src/dpcommon/summarize/prompts.py`. Before testing an edit, point DataPoints at that checkout for the session (don't commit it): `uv add --editable ../datapoints-common --extra openai --extra google`. When done: `git checkout pyproject.toml uv.lock && uv sync`.
    - `SYSTEM_PROMPT` — persona and quality standards
    - `INSTRUCTION_PROMPT` — summarization instructions, content type detection, headline/summary/key-points guidelines
    - `CRITIC_PROMPT` — second-pass evaluation criteria and headline rewrite
@@ -53,7 +53,7 @@ The prompts live in two files:
    ```bash
    uv run python -c "
    import json, os
-   from backend.providers import AnthropicProvider
+   from dpcommon.llm import AnthropicProvider
    from backend.summarizer import Summarizer
    from backend.database import Database
    import asyncio
@@ -83,7 +83,7 @@ The prompts live in two files:
    "
    ```
 
-6. **Apply the prompt edit** to the source file using the Edit tool.
+6. **Apply the prompt edit** to the source file using the Edit tool. For the summarizer that's `prompts.py` in the datapoints-common checkout; with the editable install above, the next run picks it up.
 
 7. **Run the AFTER test** with the same article and the modified prompts (same script as step 5).
 
@@ -96,10 +96,11 @@ The prompts live in two files:
 9. **Ask the user**: keep the change, revert it, or iterate further?
    - If they want to revert, undo the edit
    - If they want to iterate, go back to step 3 with the current state
+   - If they keep a summarizer change, it ships as a dpcommon release: commit it in datapoints-common, tag it, then bump the tag in each app's `[tool.uv.sources]` (DataPoints and Composer) and run `uv lock`. Composer gets the same prompts, so mention that the change reaches it too.
 
 ## Guidelines
 
-- Never change prompt structure (JSON output format, field names) without warning — it will break parsing in `_parse_response`.
+- Never change prompt structure (JSON output format, field names) without warning — it will break `parse_summary` in dpcommon, which both apps use.
 - The critic prompt runs only for articles >2000 words or newsletters. If testing critic changes, pick a long article or force it.
 - For brief generator changes, use the brief generator's own test path, not the summarizer.
 - Keep the user informed about estimated API cost per test run (~$0.005-0.02 per summarization).
