@@ -18,7 +18,7 @@ There is no `requirements.txt`. The Mac app starts its local backend from `.venv
 Code shared with Composer lives in [datapoints-common](https://github.com/tcarmody/datapoints-common), installed as `dpcommon` and pinned by tag in `[tool.uv.sources]`:
 
 - `dpcommon.llm`: the LLM provider layer (Anthropic, OpenAI, Google). Import providers from here; there is no `backend/providers/`.
-- `dpcommon.ingest`: the ingest contract for promoting articles to Composer (`backend/composer_client.py` builds `IngestItem`).
+- `dpcommon.ingest`: the ingest contract for promoting articles to Composer (`backend/composer_client.py` builds `IngestItem`). Promotion sends the article's stored newsletter briefs too; Composer compiles collections with them.
 - `dpcommon-macapp`: the Mac app build tool behind `make app`.
 
 A change to any of these is made in that repo, released as a new tag, then picked up here by bumping the tag and running `uv lock`. Its README explains how to develop against a local checkout.

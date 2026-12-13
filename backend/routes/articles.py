@@ -645,7 +645,9 @@ async def _promote_article(article, db: Database) -> dict:
         )
 
     try:
-        result = await composer_client.promote_article(article)
+        result = await composer_client.promote_article(
+            article, briefs=db.briefs.get_all_for_article(article.id)
+        )
     except composer_client.ComposerError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 
