@@ -53,7 +53,7 @@ dev = [
 package = false
 
 [tool.uv.sources]
-dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.2.0.tar.gz" }
+dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.3.0.tar.gz" }
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
