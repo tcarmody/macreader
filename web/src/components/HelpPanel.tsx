@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, type JSX } from 'react'
 import { X, Search, ChevronRight, BookOpen, Wrench, HelpCircle, Rocket } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
