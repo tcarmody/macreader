@@ -156,3 +156,20 @@ class TestSSRFWithDNS:
         # localhost is caught as blocked hostname before DNS resolution
         with pytest.raises(SSRFError, match="not allowed"):
             validate_url("http://localhost/", resolve_dns=True)
+
+
+class TestSharedGuardClosesOldGaps:
+    """Gaps in the copy this module carried before the guard moved to dpcommon 0.2.0."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://[::ffff:127.0.0.1]/",       # IPv4-mapped IPv6 loopback
+            "http://[::ffff:169.254.169.254]/",  # ...and cloud metadata
+            "http://100.64.0.1/",                # carrier-grade NAT
+            "http://224.0.0.1/",                 # multicast
+        ],
+    )
+    def test_blocked(self, url):
+        with pytest.raises(SSRFError):
+            validate_url(url, resolve_dns=False)
