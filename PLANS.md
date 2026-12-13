@@ -7,6 +7,12 @@ of truth — see `scripts/merge_local_into_railway.py`).
 Suggested order: **Plan B first** (search is actively broken for everyone), then
 **Plan A Phase 1**.
 
+**Status (2026-12-13): Plan A Phase 1 DONE.** Feeds refresh up to `REFRESH_CONCURRENCY` (6)
+at a time; `feedparser` and article extraction run on worker threads; full-text fetches share
+an `ARTICLE_FETCH_CONCURRENCY` (4) limit; database and Tantivy writes stay on the event loop.
+`backend/tests/test_refresh_concurrency.py` pins it. Phase 2 (server-side scheduled refresh)
+is still open: do it if Railway still shows 502s during a refresh.
+
 **Status (2026-06-04): Plan B DONE.** Shipped FTS5-fallback-when-empty, an
 on-demand `POST /admin/search/rebuild`, and gated startup auto-rebuild behind
 `SEARCH_REBUILD_ON_START` (default off). Note: the first attempt's automatic

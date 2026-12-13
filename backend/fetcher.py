@@ -9,6 +9,8 @@ Handles:
 - Integration points for JS renderer and archive services (future)
 """
 
+import asyncio
+
 import aiohttp
 import re
 import hashlib
@@ -126,6 +128,13 @@ class Fetcher:
 
     async def _simple_fetch(self, url: str) -> FetchResult:
         """Basic HTTP fetch and content extraction."""
+        html, final_url = await self._download(url)
+        # Extraction (trafilatura, BeautifulSoup) is CPU-bound; a worker thread keeps
+        # the event loop free for other requests while a heavy page is parsed
+        return await asyncio.to_thread(self._extract_content, final_url, html)
+
+    async def _download(self, url: str) -> tuple[str, str]:
+        """Fetch the page. Returns its HTML and the URL it ended at after redirects."""
         async with aiohttp.ClientSession(headers=self.headers) as session:
             async with session.get(
                 url,
@@ -133,11 +142,7 @@ class Fetcher:
                 allow_redirects=True
             ) as resp:
                 resp.raise_for_status()
-                html = await resp.text()
-                final_url = str(resp.url)
-
-        result = self._extract_content(final_url, html)
-        return result
+                return await resp.text(), str(resp.url)
 
     def _extract_content(self, url: str, html: str) -> FetchResult:
         """Extract article content from HTML using site-specific, trafilatura, or BeautifulSoup extraction."""

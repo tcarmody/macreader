@@ -49,6 +49,8 @@ class FeedParser:
         self.timeout = timeout
         self.user_agent = user_agent or "RSS Reader/2.0 (+https://github.com/rss-reader)"
         self._domain_last_fetch: dict[str, float] = {}
+        # One lock per domain, so feeds refreshed concurrently still take turns there
+        self._domain_locks: dict[str, asyncio.Lock] = {}
         self._min_interval = 1.0  # Minimum seconds between requests to same domain
 
     async def fetch(self, url: str) -> Feed:
@@ -60,8 +62,15 @@ class FeedParser:
         domain = urlparse(url).netloc
         await self._rate_limit(domain)
 
-        headers = {"User-Agent": self.user_agent}
+        content = await self._download(url)
 
+        # feedparser is CPU-bound; parsing on a worker thread keeps the event loop
+        # answering other requests while a large feed is parsed
+        return await asyncio.to_thread(self._parse, url, content)
+
+    async def _download(self, url: str) -> str:
+        """Fetch the feed's text."""
+        headers = {"User-Agent": self.user_agent}
         async with aiohttp.ClientSession() as session:
             async with session.get(
                 url,
@@ -69,9 +78,7 @@ class FeedParser:
                 timeout=aiohttp.ClientTimeout(total=self.timeout)
             ) as resp:
                 resp.raise_for_status()
-                content = await resp.text()
-
-        return self._parse(url, content)
+                return await resp.text()
 
     async def fetch_multiple(self, urls: list[str]) -> list[Feed | Exception]:
         """
@@ -157,13 +164,19 @@ class FeedParser:
         )
 
     async def _rate_limit(self, domain: str):
-        """Ensure minimum interval between requests to same domain."""
-        now = time.time()
-        if domain in self._domain_last_fetch:
-            elapsed = now - self._domain_last_fetch[domain]
-            if elapsed < self._min_interval:
-                await asyncio.sleep(self._min_interval - elapsed)
-        self._domain_last_fetch[domain] = time.time()
+        """Ensure minimum interval between requests to same domain.
+
+        Held under a per-domain lock: without it, two feeds on one domain refreshed at
+        once would both read the same last-fetch time and go out together.
+        """
+        lock = self._domain_locks.setdefault(domain, asyncio.Lock())
+        async with lock:
+            now = time.time()
+            if domain in self._domain_last_fetch:
+                elapsed = now - self._domain_last_fetch[domain]
+                if elapsed < self._min_interval:
+                    await asyncio.sleep(self._min_interval - elapsed)
+            self._domain_last_fetch[domain] = time.time()
 
     def _extract_inline_source_url(
         self,

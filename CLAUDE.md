@@ -160,6 +160,7 @@ Key variables (see `.env.example`):
 - `ENABLE_RELATED_LINKS`: Enable/disable Exa search (default true)
 - `ENABLE_JS_RENDER`: Enable Playwright JavaScript rendering for dynamic content
 - `ENABLE_ARCHIVE`: Enable archive.org fallback for paywalled content
+- `REFRESH_CONCURRENCY`, `ARTICLE_FETCH_CONCURRENCY`: Feeds, and full-text article fetches, a full refresh runs at once (defaults 6 and 4)
 
 ## Related Links (Exa Neural Search)
 
