@@ -177,6 +177,8 @@ class DBDigest:
     story_count: int
     word_count: int
     created_at: datetime
+    audience: str = "all"             # 'all' (admins) | 'public' (readers)
+    sections: list[dict] | None = None  # parsed from JSON; None for older rows
 
 
 @dataclass

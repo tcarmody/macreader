@@ -16,7 +16,7 @@ Pipeline:
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
 from dpcommon.llm import LLMProvider
@@ -73,6 +73,41 @@ class Digest:
     raw: str
     cached: bool = False
     digest_id: int | None = None
+    # "ready", or "preparing": no digest was cached yet and one is being built in the
+    # background (sections empty). Clients show a loading state and ask again.
+    status: str = "ready"
+
+
+def _audience(admin: bool) -> str:
+    """Which cached digest a viewer gets: every feed (admins) or the public one."""
+    return "all" if admin else "public"
+
+
+def _sections_json(sections: list[DigestSection]) -> list[dict]:
+    return [
+        {"label": s.label, "articles": [
+            {"id": a.id, "title": a.title, "url": a.url, "source": a.source,
+             "published_at": a.published_at.isoformat() if a.published_at else None,
+             "brief": a.brief, "story_group_size": a.story_group_size}
+            for a in s.articles
+        ]}
+        for s in sections
+    ]
+
+
+def _sections_from_json(data: list[dict] | None) -> list[DigestSection]:
+    out = []
+    for s in data or []:
+        out.append(DigestSection(label=s.get("label", ""), articles=[
+            DigestArticle(
+                id=a["id"], title=a.get("title", ""), url=a.get("url", ""),
+                source=a.get("source"),
+                published_at=datetime.fromisoformat(a["published_at"]) if a.get("published_at") else None,
+                brief=a.get("brief", ""), story_group_size=a.get("story_group_size", 1),
+            )
+            for a in s.get("articles", [])
+        ]))
+    return out
 
 
 # ─── Service ─────────────────────────────────────────────────────────────────
@@ -95,6 +130,53 @@ class AutoDigestService:
         self._brief_generator = brief_generator
         self._story_group_service = story_group_service
         self._cache = cache
+        # Builds running in the background, by (period, audience, tone, length, format),
+        # so a burst of cold requests and the warmer share one build
+        self._building: dict[tuple, asyncio.Task] = {}
+
+    # ─── Cache and background builds ─────────────────────────────────────────
+
+    def cached(self, period: str, *, admin: bool, tone: str = "neutral",
+               brief_length: str = "short", format: str = "markdown") -> "Digest | None":
+        """The fresh cached digest for this audience and these settings, or None."""
+        row = self._db.digests.get_latest(period, max_age_hours=_CACHE_MAX_AGE_HOURS,
+                                          audience=_audience(admin))
+        if row and row.tone == tone and row.brief_length == brief_length and row.format == format:
+            return self._from_db_digest(row)
+        return None
+
+    def build(self, period: str, *, admin: bool, tone: str = "neutral",
+              brief_length: str = "short", format: str = "markdown") -> asyncio.Task:
+        """Build and cache a digest in the background, or join the build already running."""
+        key = (period, _audience(admin), tone, brief_length, format)
+        task = self._building.get(key)
+        if task is None or task.done():
+            task = asyncio.create_task(self._build(key, period, admin, tone, brief_length, format))
+            self._building[key] = task
+        return task
+
+    async def _build(self, key, period, admin, tone, brief_length, format) -> "Digest | None":
+        try:
+            return await self.generate(period=period, tone=tone, brief_length=brief_length,
+                                       format=format, force_refresh=True, admin=admin)
+        except Exception:
+            logger.exception("Building the %s digest (%s) failed", period, _audience(admin))
+            return None
+        finally:
+            if self._building.get(key) is asyncio.current_task():
+                self._building.pop(key, None)
+
+    def preparing(self, period: str, format: str = "markdown") -> "Digest":
+        """What a request gets while the first digest of a period is being built."""
+        period_end = datetime.now()
+        title = self._make_title(period, period_end)
+        intro = "Today's digest is being prepared." if period == "today" else "This week's digest is being prepared."
+        return Digest(
+            period=period, period_start=self._period_start(period, period_end),
+            period_end=period_end, title=title, intro=intro, sections=[],
+            story_count=0, word_count=0, format=format, raw=f"# {title}\n\n{intro}",
+            status="preparing",
+        )
 
     async def generate(
         self,
@@ -124,16 +206,26 @@ class AutoDigestService:
         period_end = datetime.now()
         period_start = self._period_start(period, period_end)
 
-        # Return cached digest when possible. The cache holds the full (admin) digest,
-        # so non-admins always regenerate against their restricted article set.
-        if not force_refresh and feed_ids is None and admin:
-            cached = self._db.digests.get_latest(period, max_age_hours=_CACHE_MAX_AGE_HOURS)
-            if cached and cached.tone == tone and cached.brief_length == brief_length and cached.format == format:
-                return self._from_db_digest(cached)
+        # Return the cached digest when possible. Admins and readers have separate caches
+        # ('all' and 'public'), so the narrower reader digest never stands in for the full one.
+        if not force_refresh and feed_ids is None:
+            cached = self.cached(period, admin=admin, tone=tone,
+                                 brief_length=brief_length, format=format)
+            if cached:
+                return cached
 
         articles = self._db.get_articles_since(since=period_start, feed_ids=feed_ids, limit=500, admin=admin)
         if not articles:
-            return self._empty_digest(period, period_start, period_end, format)
+            empty = self._empty_digest(period, period_start, period_end, format)
+            if feed_ids is None:
+                # Cached like any other, or a cold request would say "preparing" forever
+                empty.digest_id = self._db.digests.save(
+                    period=period, period_start=period_start, period_end=period_end,
+                    article_ids=[], title=empty.title, intro=empty.intro, content=empty.raw,
+                    format=format, tone=tone, brief_length=brief_length, story_count=0,
+                    word_count=empty.word_count, audience=_audience(admin), sections=[],
+                )
+            return empty
 
         # ── 1. Dedup via story groups ─────────────────────────────────────────
         story_groups = await self._story_group_service.detect_groups(articles)
@@ -208,7 +300,7 @@ class AutoDigestService:
 
         # ── 8. Persist ────────────────────────────────────────────────────────
         digest_id = None
-        if feed_ids is None and admin:  # only cache unfiltered, full (admin) digests
+        if feed_ids is None:  # cache unfiltered digests, per audience
             digest_id = self._db.digests.save(
                 period=period,
                 period_start=period_start,
@@ -222,6 +314,8 @@ class AutoDigestService:
                 brief_length=brief_length,
                 story_count=story_count,
                 word_count=word_count,
+                audience=_audience(admin),
+                sections=_sections_json(sections),
             )
 
         return Digest(
@@ -249,7 +343,9 @@ class AutoDigestService:
         max_stories: int,
     ) -> list[int]:
         """Score articles, take top-1 per cluster, fill to _MIN_STORIES."""
-        now = datetime.now()
+        # Feeds give publish times with a time zone; some stored ones have none. Compare
+        # in UTC, taking a time with no zone as UTC, or the subtraction raises TypeError.
+        now = datetime.now(timezone.utc)
 
         def score(article: "DBArticle") -> float:
             s = 0.0
@@ -257,7 +353,10 @@ class AutoDigestService:
                 s += 2.0
             s += group_size_by_rep.get(article.id, 1) - 1  # extra sources bonus
             if article.published_at:
-                age_days = max(0, (now - article.published_at).total_seconds() / 86400)
+                published = article.published_at
+                if published.tzinfo is None:
+                    published = published.replace(tzinfo=timezone.utc)
+                age_days = max(0, (now - published).total_seconds() / 86400)
                 s -= 0.5 * age_days
             return s
 
@@ -410,14 +509,14 @@ class AutoDigestService:
 
     @staticmethod
     def _from_db_digest(db_digest) -> Digest:
-        """Reconstruct a minimal Digest from a cached DB row (no section detail)."""
+        """Reconstruct a Digest from a cached DB row, with its sections when stored."""
         return Digest(
             period=db_digest.period,
             period_start=db_digest.period_start,
             period_end=db_digest.period_end,
             title=db_digest.title,
             intro=db_digest.intro or "",
-            sections=[],      # not stored at section level — caller gets raw
+            sections=_sections_from_json(db_digest.sections),  # [] for rows cached before sections were kept
             story_count=db_digest.story_count,
             word_count=db_digest.word_count,
             format=db_digest.format,

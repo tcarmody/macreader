@@ -231,6 +231,8 @@ export function DigestView() {
     queryKey: ['digest', period],
     queryFn: () => api.getAutoDigest({ period }),
     staleTime: 5 * 60 * 1000, // treat as fresh for 5 min
+    // A cold digest is built in the background: ask again until it's ready
+    refetchInterval: (query) => (query.state.data?.status === 'preparing' ? 4000 : false),
   })
 
   const refresh = useMutation({
@@ -257,6 +259,16 @@ export function DigestView() {
       <ScrollArea className="flex-1">
         {isLoading ? (
           <DigestSkeleton />
+        ) : digest?.status === 'preparing' ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center p-8 gap-3">
+            <Loader2 className="h-8 w-8 text-muted-foreground animate-spin" />
+            <div>
+              <p className="font-medium">{digest.intro}</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                It takes a minute or two the first time. This page will update by itself.
+              </p>
+            </div>
+          </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center h-64 text-center p-8 gap-3">
             <AlertCircle className="h-8 w-8 text-muted-foreground" />
@@ -276,7 +288,7 @@ export function DigestView() {
             <div>
               <p className="font-medium">No stories yet</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Add some feeds and refresh to see your digest.
+                Nothing new in this period. Check back later.
               </p>
             </div>
           </div>

@@ -29,6 +29,8 @@ class DigestRepository:
         brief_length: str,
         story_count: int,
         word_count: int,
+        audience: str = "all",
+        sections: list[dict] | None = None,
     ) -> int:
         """Persist a digest and return its new ID."""
         with self._conn.conn() as conn:
@@ -37,8 +39,8 @@ class DigestRepository:
                 INSERT INTO digests
                     (period, period_start, period_end, article_ids,
                      title, intro, content, format, tone, brief_length,
-                     story_count, word_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     story_count, word_count, audience, sections)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     period,
@@ -53,12 +55,15 @@ class DigestRepository:
                     brief_length,
                     story_count,
                     word_count,
+                    audience,
+                    json.dumps(sections) if sections is not None else None,
                 ),
             )
             return cursor.lastrowid
 
-    def get_latest(self, period: str, max_age_hours: int = 2) -> DBDigest | None:
-        """Return the most recent digest for a period if within max_age_hours."""
+    def get_latest(self, period: str, max_age_hours: int = 2,
+                   audience: str = "all") -> DBDigest | None:
+        """Return the most recent digest for a period and audience if within max_age_hours."""
         # Use the same format as SQLite's CURRENT_TIMESTAMP ('YYYY-MM-DD HH:MM:SS')
         cutoff = (datetime.now() - timedelta(hours=max_age_hours)).strftime("%Y-%m-%d %H:%M:%S")
         with self._conn.conn() as conn:
@@ -66,13 +71,13 @@ class DigestRepository:
                 """
                 SELECT id, period, period_start, period_end, article_ids,
                        title, intro, content, format, tone, brief_length,
-                       story_count, word_count, created_at
+                       story_count, word_count, created_at, audience, sections
                 FROM digests
-                WHERE period = ? AND created_at >= ?
-                ORDER BY created_at DESC
+                WHERE period = ? AND audience = ? AND created_at >= ?
+                ORDER BY created_at DESC, id DESC
                 LIMIT 1
                 """,
-                (period, cutoff),
+                (period, audience, cutoff),
             ).fetchone()
         return self._row_to_digest(row) if row else None
 
@@ -83,7 +88,7 @@ class DigestRepository:
                 """
                 SELECT id, period, period_start, period_end, article_ids,
                        title, intro, content, format, tone, brief_length,
-                       story_count, word_count, created_at
+                       story_count, word_count, created_at, audience, sections
                 FROM digests WHERE id = ?
                 """,
                 (digest_id,),
@@ -107,4 +112,6 @@ class DigestRepository:
             story_count=row["story_count"],
             word_count=row["word_count"],
             created_at=datetime.fromisoformat(row["created_at"]),
+            audience=row["audience"] or "all",
+            sections=json.loads(row["sections"]) if row["sections"] else None,
         )

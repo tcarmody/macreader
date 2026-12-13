@@ -228,6 +228,8 @@ export interface AutoDigestResponse {
   format: string
   raw: string
   cached: boolean
+  /** 'preparing': no digest was cached yet and one is being built; ask again shortly */
+  status?: 'ready' | 'preparing'
 }
 
 export type SortBy = 'newest' | 'oldest' | 'unread_first' | 'title_asc' | 'title_desc'

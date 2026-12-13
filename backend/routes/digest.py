@@ -272,7 +272,13 @@ async def get_auto_digest(
 
     Selects the most noteworthy stories from your feeds, collapses same-event
     duplicate coverage, groups by topic, and renders a ready-to-read briefing.
-    Results are cached for 2 hours. Use ?refresh=true to force regeneration.
+
+    Unfiltered digests are cached for 2 hours, one for admins (every feed) and one
+    for readers (public feeds and featured articles), and kept warm in the
+    background (DIGEST_WARM_INTERVAL_HOURS). With no fresh digest cached, the
+    request starts a build and returns at once with status "preparing"; ask again.
+    ?refresh=true (admins only) rebuilds now and waits for it. Filtered by feed_ids,
+    a digest is built for the request and not cached.
     """
     if not state.auto_digest_service:
         raise HTTPException(status_code=503, detail="Auto-digest not configured")
@@ -303,16 +309,24 @@ async def get_auto_digest(
         except ValueError:
             raise HTTPException(status_code=422, detail="Invalid feed_ids format")
 
-    digest = await state.auto_digest_service.generate(
-        period=period,
-        feed_ids=parsed_feed_ids,
-        max_stories=max_stories,
-        tone=tone,
-        brief_length=brief_length,
-        format=format,
-        force_refresh=refresh,
-        admin=viewer_admin,
-    )
+    service = state.auto_digest_service
+    settings = dict(tone=tone, brief_length=brief_length, format=format)
+    # A rebuild costs a round of LLM calls; readers get the cached digest
+    refresh = refresh and viewer_admin
+    if parsed_feed_ids is None and not refresh and max_stories == 10:
+        digest = service.cached(period, admin=viewer_admin, **settings)
+        if digest is None:
+            service.build(period, admin=viewer_admin, **settings)
+            digest = service.preparing(period, format)
+    else:
+        digest = await service.generate(
+            period=period,
+            feed_ids=parsed_feed_ids,
+            max_stories=max_stories,
+            force_refresh=refresh,
+            admin=viewer_admin,
+            **settings,
+        )
 
     return AutoDigestResponse(
         period=digest.period,
@@ -343,4 +357,5 @@ async def get_auto_digest(
         format=digest.format,
         raw=digest.raw,
         cached=digest.cached,
+        status=digest.status,
     )

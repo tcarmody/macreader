@@ -12,6 +12,9 @@ from typing import Any, Generator
 import pytest
 from fastapi.testclient import TestClient
 
+# No background digest builds during tests (set before backend.config is imported)
+os.environ["DIGEST_WARM_INTERVAL_HOURS"] = "0"
+
 from backend.config import state
 from backend.database import Database
 from backend.cache import create_cache
