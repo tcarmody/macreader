@@ -2,6 +2,7 @@
 Digest routes: newsletter assembly endpoints.
 """
 
+import logging
 from datetime import datetime, timedelta
 from typing import Annotated
 
@@ -21,6 +22,8 @@ from ..schemas import (
     StoryGroupMemberResponse,
 )
 from ..schemas import serialize_datetime
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/digest",
@@ -255,6 +258,10 @@ def _build_response(groups, db: Database) -> list[StoryGroupResponse]:
 
 # ─── Auto-Digest ─────────────────────────────────────────────────────────────
 
+# What a failed build tells the client; the cause goes to the server log
+_BUILD_FAILED = "The digest couldn't be built. Try again in a few minutes."
+
+
 @router.get("/auto")
 async def get_auto_digest(
     db: Annotated[Database, Depends(get_db)],
@@ -316,17 +323,23 @@ async def get_auto_digest(
     if parsed_feed_ids is None and not refresh and max_stories == 10:
         digest = service.cached(period, admin=viewer_admin, **settings)
         if digest is None:
+            if service.recently_failed(period, admin=viewer_admin, **settings):
+                raise HTTPException(status_code=503, detail=_BUILD_FAILED)
             service.build(period, admin=viewer_admin, **settings)
             digest = service.preparing(period, format)
     else:
-        digest = await service.generate(
-            period=period,
-            feed_ids=parsed_feed_ids,
-            max_stories=max_stories,
-            force_refresh=refresh,
-            admin=viewer_admin,
-            **settings,
-        )
+        try:
+            digest = await service.generate(
+                period=period,
+                feed_ids=parsed_feed_ids,
+                max_stories=max_stories,
+                force_refresh=refresh,
+                admin=viewer_admin,
+                **settings,
+            )
+        except Exception:
+            logger.exception("Building the %s digest failed", period)
+            raise HTTPException(status_code=503, detail=_BUILD_FAILED)
 
     return AutoDigestResponse(
         period=digest.period,
