@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
 
-from .url_validator import validate_url
+from .url_validator import aiohttp_guard, validate_url
 
 
 @dataclass
@@ -71,7 +71,7 @@ class FeedParser:
     async def _download(self, url: str) -> str:
         """Fetch the feed's text."""
         headers = {"User-Agent": self.user_agent}
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(**aiohttp_guard()) as session:
             async with session.get(
                 url,
                 headers=headers,
@@ -232,7 +232,7 @@ class FeedParser:
 
         headers = {"User-Agent": self.user_agent}
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(**aiohttp_guard()) as session:
             async with session.get(
                 url,
                 headers=headers,

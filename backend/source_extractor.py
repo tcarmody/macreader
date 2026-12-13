@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from urllib.parse import urlparse, parse_qs, unquote
 from bs4 import BeautifulSoup
 
+from .url_validator import aiohttp_guard
+
 logger = logging.getLogger(__name__)
 
 
@@ -191,7 +193,7 @@ class SourceExtractor:
             parsed = urlparse(url)
             fragment = parsed.fragment  # e.g., "a251224p15"
 
-            async with aiohttp.ClientSession(headers=self.headers) as session:
+            async with aiohttp.ClientSession(headers=self.headers, **aiohttp_guard()) as session:
                 async with session.get(
                     url,
                     timeout=aiohttp.ClientTimeout(total=self.timeout)
@@ -480,7 +482,7 @@ class SourceExtractor:
         reddit_url = url.replace("www.reddit.com", "old.reddit.com")
 
         try:
-            async with aiohttp.ClientSession(headers=self.headers) as session:
+            async with aiohttp.ClientSession(headers=self.headers, **aiohttp_guard()) as session:
                 async with session.get(
                     reddit_url,
                     timeout=aiohttp.ClientTimeout(total=self.timeout),

@@ -17,7 +17,7 @@ import hashlib
 from dataclasses import dataclass
 from bs4 import BeautifulSoup
 
-from .url_validator import validate_url, SSRFError
+from .url_validator import SSRFError, aiohttp_guard, validate_url
 from .site_extractors import extract_with_site_extractor, ExtractedContent
 
 try:
@@ -135,7 +135,8 @@ class Fetcher:
 
     async def _download(self, url: str) -> tuple[str, str]:
         """Fetch the page. Returns its HTML and the URL it ended at after redirects."""
-        async with aiohttp.ClientSession(headers=self.headers) as session:
+        # The guard re-checks every connection and redirect, not just the first URL
+        async with aiohttp.ClientSession(headers=self.headers, **aiohttp_guard()) as session:
             async with session.get(
                 url,
                 timeout=aiohttp.ClientTimeout(total=self.timeout),
