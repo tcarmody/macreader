@@ -13,13 +13,17 @@ an `ARTICLE_FETCH_CONCURRENCY` (4) limit; database and Tantivy writes stay on th
 `backend/tests/test_refresh_concurrency.py` pins it. Phase 2 (server-side scheduled refresh)
 is still open: do it if Railway still shows 502s during a refresh.
 
+**Status (2026-12-13): Plan C DONE.** The Digest's scoring crash is fixed and the reader's
+Digest tab is back, with a cache per audience and a background warmer; details under Plan C.
+**Plan D is undecided:** whether phones should simply go to the casual reader.
+
 **Status (2026-06-04): Plan B DONE.** Shipped FTS5-fallback-when-empty, an
 on-demand `POST /admin/search/rebuild`, and gated startup auto-rebuild behind
 `SEARCH_REBUILD_ON_START` (default off). Note: the first attempt's automatic
 startup rebuild filled the 500 MB Railway volume with transient Tantivy segments
 and wedged SQLite (`disk I/O error`); recovery required growing the volume to
-**5 GB**. Index is now complete (30160/30160) and search works. **Plan A is still
-open.** Lesson for Plan A: rebuild/refresh work on this single-instance,
+**5 GB**. Index is now complete (30160/30160) and search works. Plan A was still
+open then (its Phase 1 has since shipped; see above). Lesson for Plan A: rebuild/refresh work on this single-instance,
 volume-backed deployment must respect disk headroom and not run unbounded.
 
 ---

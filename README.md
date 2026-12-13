@@ -2,23 +2,26 @@
 
 A modern RSS reader with AI-powered summarization, available as a native macOS app and Progressive Web App.
 
-![macOS](https://img.shields.io/badge/macOS-13.0%2B-blue)
-![Swift](https://img.shields.io/badge/Swift-5.9-orange)
-![Python](https://img.shields.io/badge/Python-3.11%2B-green)
-![React](https://img.shields.io/badge/React-18-61DAFB)
+![macOS](https://img.shields.io/badge/macOS-15.7%2B-blue)
+![Swift](https://img.shields.io/badge/Swift-6.2-orange)
+![Python](https://img.shields.io/badge/Python-3.14-green)
+![React](https://img.shields.io/badge/React-19-61DAFB)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## Features
 
 ### Core
 - **RSS Feed Management** - Subscribe to feeds, organize by category, import/export OPML
-- **AI Summarization** - Automatic article summaries with key points extraction, defaulting to Claude Sonnet 5
+- **AI Summarization** - Automatic article summaries with key points extraction, defaulting to Claude Sonnet 5.5
 - **Related Links** - Neural search-powered discovery of semantically related articles via Exa
 - **Multi-Provider LLM Support** - Choose between Anthropic Claude, OpenAI GPT, or Google Gemini
 - **Library** - Save URLs and upload documents (PDF, DOCX, TXT) for summarization
 - **Full-Text Search** - Tantivy-backed search across all articles with stemming, as-you-type prefix matching, and typo tolerance (SQLite FTS5 as fallback)
 - **Multi-User Support** - Per-user read/bookmark state and library items with OAuth
 - **Role-Based Access** - Admin/reader tiers via an email allowlist; readers get a simplified casual UI
+- **Digest** - A daily or weekly digest of the top stories, built in the background and shown in the reader's Digest tab
+- **Newsletter Briefs** - Newsletter-ready briefs for an article at three lengths and three tones
+- **Send to Composer** - Promote an article, with its summary and briefs, to [Composer](https://github.com/tcarmody/composer), the writing workbench
 
 ### Reading Experience
 - **Article Themes (macOS)** - 7 reading themes: Auto, Manuscript, Noir, Ember, Forest, Ocean, Midnight
@@ -190,10 +193,19 @@ macreader/
 │   │   └── store/          # Zustand state
 │   └── public/
 ├── data/                   # SQLite database (local)
+├── docs/history/           # Working logs from past sessions
+├── CLAUDE.md               # Orientation for working in this repo
 ├── DEPLOYMENT.md           # Cloud deployment guide
 ├── DOCTRINE.md             # Architecture decisions
+├── MACAPP.md               # The Mac app's UI decisions
 └── SUMMARIZATION_PROMPTS.md  # AI prompt engineering
 ```
+
+Code shared with Composer (the LLM provider layer, the summary prompts, the ingest contract
+for promoting to Composer, the SSRF guard, and the Mac app build tool) lives in
+[datapoints-common](https://github.com/tcarmody/datapoints-common), installed as `dpcommon`
+and pinned to a release tag in `pyproject.toml`. So does the Mac UI guide both apps follow,
+[docs/MACUX.md](https://github.com/tcarmody/datapoints-common/blob/main/docs/MACUX.md).
 
 ## API Endpoints
 

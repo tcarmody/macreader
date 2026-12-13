@@ -2,6 +2,8 @@
 
 DataPoints is an RSS reader with AI-powered summarization. It has a Python FastAPI backend, a macOS SwiftUI app, and a React web PWA.
 
+Other docs: [DOCTRINE.md](DOCTRINE.md) (architecture decisions and why), [DEPLOYMENT.md](DEPLOYMENT.md), [MACAPP.md](MACAPP.md) (the Mac app's UI decisions), [PLANS.md](PLANS.md) and [FEATURETODOS.md](FEATURETODOS.md) (what's queued), and [docs/history/](docs/history/) (finished plans, kept for their reasoning).
+
 ## Python Environment
 
 Dependencies are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` declares them, `uv.lock` pins them, and `.python-version` pins Python 3.14 (uv installs it if needed). Run Python commands through `uv run`, which uses `.venv` and keeps it in sync with the lockfile:
@@ -18,8 +20,11 @@ There is no `requirements.txt`. The Mac app starts its local backend from `.venv
 Code shared with Composer lives in [datapoints-common](https://github.com/tcarmody/datapoints-common), installed as `dpcommon` and pinned by tag in `[tool.uv.sources]`:
 
 - `dpcommon.llm`: the LLM provider layer (Anthropic, OpenAI, Google). Import providers from here; there is no `backend/providers/`.
+- `dpcommon.summarize`: the summary prompts, request, and parser (see Summarizer below).
+- `dpcommon.fetch`: the SSRF guard behind `backend/url_validator.py`.
 - `dpcommon.ingest`: the ingest contract for promoting articles to Composer (`backend/composer_client.py` builds `IngestItem`). Promotion sends the article's stored newsletter briefs too; Composer compiles collections with them.
 - `dpcommon-macapp`: the Mac app build tool behind `make app`.
+- `docs/MACUX.md`: the Mac UI, UX, and accessibility guide. Read it, and [MACAPP.md](MACAPP.md) for this app's decisions, before adding UI to the Mac app.
 
 A change to any of these is made in that repo, released as a new tag, then picked up here by bumping the tag and running `uv lock`. Its README explains how to develop against a local checkout.
 
@@ -27,7 +32,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 
 - **backend/**: Python FastAPI server (port 5005)
   - `routes/`: API endpoints (articles, feeds, summarization, standalone, gmail, notifications, statistics, chat, digest, admin, misc)
-  - `services/`: Business logic (article_service, feed_service, library_service, related_links, brief_generator, story_groups, auto_digest, chat_service)
+  - `services/`: Business logic (article_service, feed_service, library_service, related_links, brief_generator, story_groups, auto_digest, digest_warmer, chat_service, summarizer_selection)
   - `database/`: Repository pattern for SQLite operations; `connection.py` owns schema + migrations
   - `site_extractors/`: Custom per-site content extraction (bloomberg, github, medium, substack, twitter, wikipedia, youtube)
   - `advanced/`: Optional JS rendering (Playwright) and archive.org fallback
@@ -75,7 +80,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 
 ## Database
 
-SQLite at `data/articles.db`. Schema and all migrations live in `backend/database/connection.py`.
+SQLite at `data/articles.db`. Schema and migrations live in `backend/database/connection.py`, except `gmail_config`, which `GmailRepository` creates.
 
 Key tables:
 - `feeds`: RSS feed subscriptions
@@ -87,6 +92,7 @@ Key tables:
 - `topic_history`: Persisted AI topic clustering results for trend analysis
 - `article_chats` / `chat_messages`: Per-user per-article chat sessions
 - `article_briefs`: Newsletter-ready blurbs (length × tone variants)
+- `critic_runs`: One row per summary critic pass (`GET /statistics/critic` reads it)
 - `story_groups` / `story_group_members`: Same-event article deduplication
 - `digests`: Assembled auto-digest cache, one per audience (`all` for admins, `public` for readers), with its sections
 - `saved_searches`: Per-user saved search queries
@@ -120,6 +126,7 @@ Routes and their prefixes:
 - `POST /statistics/topics/cluster` — trigger AI topic clustering
 - `GET/POST /articles/{id}/chat` — per-article chat sessions
 - `GET /digest/auto` — auto-assembled daily/weekly digest. Served from the 2-hour cache; a cold cache returns `status: "preparing"` at once while a background build runs, and `DIGEST_WARM_INTERVAL_HOURS` (default 2) rebuilds today's for both audiences (`services/digest_warmer.py`). `refresh=true` is admin-only. A failed background build answers 503 for five minutes, then the next request tries again
+- `POST /articles/{id}/promote`, `POST /articles/promote-by-ref` — send an article, with its briefs, to Composer (`backend/composer_client.py`); by-ref is Composer's refresh round trip
 - `GET /digest/story-groups` — same-event article groupings
 - `POST /briefs/batch` — newsletter-ready blurbs (brief_generator)
 - `GET/POST /searches/saved` — per-user saved search queries

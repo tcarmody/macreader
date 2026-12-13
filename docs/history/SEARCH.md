@@ -1,5 +1,7 @@
 # Related Links Feature - Search API Research & Implementation Plan
 
+> **History.** The research and plan behind Related Links. Exa was chosen and shipped; for how it works now, read `backend/services/related_links.py` and [CLAUDE.md](../../CLAUDE.md). Costs and API details below are as of the research.
+
 ## Executive Summary
 
 This document outlines a comprehensive plan for adding related links to article summaries in DataPoints RSS reader. After evaluating 8+ search and AI research APIs, **Exa** is recommended for this use case based on requirements prioritizing quality for technical/research content at <1,000 articles/month volume.

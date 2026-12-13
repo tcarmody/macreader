@@ -1,6 +1,8 @@
 # DataPoints — Mac app decisions and findings
 
-Companion to [MACUX.md](MACUX.md). That file holds the portable
+Companion to the shared Mac UI guide,
+[datapoints-common/docs/MACUX.md](https://github.com/tcarmody/datapoints-common/blob/main/docs/MACUX.md),
+which Composer follows too. That file holds the portable
 guidelines; this one holds what's true of *this* app — where things
 live, which conventions have already been chosen, and which
 experiments were run so they aren't run again.
