@@ -16,6 +16,7 @@ Usage:
     result = await fetcher.fetch(url)
 """
 
+import asyncio
 import logging
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -229,9 +230,10 @@ class EnhancedFetcher:
                 )
 
             # Extract content from rendered HTML
-            fetch_result = self._fetcher._extract_content(
+            fetch_result = await asyncio.to_thread(
+                self._fetcher._extract_content,
                 render_result.final_url,
-                render_result.html
+                render_result.html,
             )
 
             # Validate the extracted content is useful
@@ -283,9 +285,10 @@ class EnhancedFetcher:
             # from one archive must not hide a real copy from another.
             async with aclosing(self._archive_service.iter_results(url)) as results:
                 async for archive_result in results:
-                    fetch_result = self._fetcher._extract_content(
+                    fetch_result = await asyncio.to_thread(
+                        self._fetcher._extract_content,
                         archive_result.url,
-                        archive_result.html
+                        archive_result.html,
                     )
 
                     if not self._is_good_content(fetch_result) or self._is_bot_detection_page(fetch_result.content):

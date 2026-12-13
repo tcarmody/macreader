@@ -3,6 +3,8 @@ Background tasks for feed fetching and article summarization.
 """
 
 import asyncio
+import logging
+import os
 from typing import TYPE_CHECKING
 import re
 from bs4 import BeautifulSoup
@@ -14,6 +16,15 @@ if TYPE_CHECKING:
     from .summarizer import Summarizer
 from .source_extractor import SourceExtractor
 from .notification_service import NotificationService, NotificationMatch
+
+logger = logging.getLogger(__name__)
+
+# How many feeds a full refresh fetches at once. The server is one uvicorn worker, so this
+# bounds outbound connections and memory, not CPU: parsing and extraction run on threads.
+REFRESH_CONCURRENCY = int(os.getenv("REFRESH_CONCURRENCY", "6"))
+# How many full-text article fetches run at once across the whole refresh, so one large
+# feed of summary-only items can't open dozens of connections.
+ARTICLE_FETCH_CONCURRENCY = int(os.getenv("ARTICLE_FETCH_CONCURRENCY", "4"))
 
 
 def _is_usable_content(content: str) -> bool:
@@ -331,37 +342,57 @@ async def refresh_all_feeds():
     state.last_refresh_notifications = []  # Clear previous notifications
     try:
         feeds = state.db.get_feeds()
-        for feed in feeds:
-            matches = await refresh_single_feed(feed.id, feed.url)
+        feed_slots = asyncio.Semaphore(REFRESH_CONCURRENCY)
+        article_slots = asyncio.Semaphore(ARTICLE_FETCH_CONCURRENCY)
+
+        async def refresh(feed) -> list[NotificationMatch]:
+            async with feed_slots:
+                return await refresh_single_feed(feed.id, feed.url, article_slots)
+
+        # refresh_single_feed records its own errors, so one feed failing can't
+        # stop the others; results come back in feed order.
+        for matches in await asyncio.gather(*(refresh(feed) for feed in feeds)):
             state.last_refresh_notifications.extend(matches)
     finally:
         state.refresh_in_progress = False
 
 
-async def refresh_single_feed(feed_id: int, feed_url: str) -> list[NotificationMatch]:
+async def refresh_single_feed(
+    feed_id: int,
+    feed_url: str,
+    article_slots: asyncio.Semaphore | None = None,
+) -> list[NotificationMatch]:
     """Refresh a single feed. Returns notification matches."""
     if not state.db or not state.feed_parser:
         return []
 
     # Skip newsletter feeds - they're fetched via Gmail, not RSS
     if feed_url.startswith("newsletter://"):
-        print(f"Skipping newsletter feed {feed_id}: {feed_url}")
+        logger.debug("Skipping newsletter feed %s: %s", feed_id, feed_url)
         return []
 
     try:
         feed = await state.feed_parser.fetch(feed_url)
-        matches = await fetch_feed_articles(feed_id, feed)
+        matches = await fetch_feed_articles(feed_id, feed, article_slots)
         state.db.update_feed_fetched(feed_id)
         return matches
     except Exception as e:
         state.db.update_feed_fetched(feed_id, error=str(e))
-        print(f"Error refreshing feed {feed_id}: {e}")
+        logger.warning("Error refreshing feed %s: %s", feed_id, e)
         return []
 
 
-async def fetch_feed_articles(feed_id: int, feed) -> list[NotificationMatch]:
+async def fetch_feed_articles(
+    feed_id: int,
+    feed,
+    article_slots: asyncio.Semaphore | None = None,
+) -> list[NotificationMatch]:
     """
     Add articles from a parsed feed to the database.
+
+    Full text for summary-only items is fetched concurrently, bounded by
+    `article_slots` (shared across a full refresh). Database and search-index
+    writes stay on this coroutine, one at a time: both are single-writer.
 
     Returns a list of NotificationMatch objects for articles that matched
     notification rules (for the caller to handle, e.g., send to client).
@@ -371,17 +402,32 @@ async def fetch_feed_articles(feed_id: int, feed) -> list[NotificationMatch]:
 
     notification_matches: list[NotificationMatch] = []
     notification_service = NotificationService(state.db)
+    slots = article_slots or asyncio.Semaphore(ARTICLE_FETCH_CONCURRENCY)
 
+    # New items only, each once, in feed order
+    new_items = []
+    seen: set[str] = set()
     for item in feed.items:
-        if not item.url:
+        if not item.url or item.url in seen:
             continue
+        seen.add(item.url)
+        if state.db.get_article_by_url(item.url) is None:
+            new_items.append(item)
 
-        # Check if article already exists
-        existing = state.db.get_article_by_url(item.url)
-        if existing:
-            continue
+    async def full_text(item):
+        """The fetcher's result for a summary-only item, or None to keep the feed's text."""
+        if len(item.content) >= 500 or not state.fetcher:
+            return None
+        async with slots:
+            try:
+                return await state.fetcher.fetch(item.url)
+            except Exception as e:
+                logger.debug("Full-text fetch failed for %s: %s", item.url, e)
+                return None  # Use feed content as fallback
 
-        # Fetch full content if feed only has summary
+    fetched = await asyncio.gather(*(full_text(item) for item in new_items))
+
+    for item, result in zip(new_items, fetched):
         content = item.content
         reading_time = None
         word_count = None
@@ -389,18 +435,14 @@ async def fetch_feed_articles(feed_id: int, feed) -> list[NotificationMatch]:
         has_code_blocks = False
         site_name = None
 
-        if len(content) < 500 and state.fetcher:
-            try:
-                result = await state.fetcher.fetch(item.url)
-                content = result.content
-                # Extract enhanced metadata from fetcher result
-                reading_time = result.reading_time_minutes
-                word_count = result.word_count
-                featured_image = result.featured_image
-                has_code_blocks = result.has_code_blocks
-                site_name = result.site_name
-            except Exception:
-                pass  # Use feed content as fallback
+        if result is not None:
+            content = result.content
+            # Extract enhanced metadata from fetcher result
+            reading_time = result.reading_time_minutes
+            word_count = result.word_count
+            featured_image = result.featured_image
+            has_code_blocks = result.has_code_blocks
+            site_name = result.site_name
 
         # Add article (with source_url if available from aggregator)
         article_id = state.db.add_article(
@@ -425,7 +467,7 @@ async def fetch_feed_articles(feed_id: int, feed) -> list[NotificationMatch]:
                 match = notification_service.evaluate_and_record(article)
                 if match:
                     notification_matches.append(match)
-                    print(f"Notification match for article {article_id}: {match.match_reason}")
+                    logger.info("Notification match for article %s: %s", article_id, match.match_reason)
 
         # Auto-summarize only if setting is enabled and API key configured
         auto_summarize = state.db.get_setting("auto_summarize", "false").lower() == "true"
@@ -443,7 +485,7 @@ async def fetch_feed_articles(feed_id: int, feed) -> list[NotificationMatch]:
                     model_used=summary.model_used.value
                 )
             except Exception as e:
-                print(f"Error summarizing article {item.url}: {e}")
+                logger.warning("Error summarizing article %s: %s", item.url, e)
                 state.db.set_summary_error(
                     article_id, describe_summary_error(e, summarizer.provider.name)
                 )
