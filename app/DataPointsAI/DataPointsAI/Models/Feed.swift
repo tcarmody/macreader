@@ -465,6 +465,9 @@ enum AppTypeface: String, Codable, CaseIterable, Sendable {
     case sfMono = "sf_mono"
     case monaco = "monaco"
     case courier = "courier"
+    // Bundled with DPUI (not shipped with macOS)
+    case ebGaramond = "eb_garamond"
+    case courierPrime = "courier_prime"
 
     var label: String {
         switch self {
@@ -495,6 +498,8 @@ enum AppTypeface: String, Codable, CaseIterable, Sendable {
         case .sfMono: return "SF Mono"
         case .monaco: return "Monaco"
         case .courier: return "Courier New"
+        case .ebGaramond: return "EB Garamond"
+        case .courierPrime: return "Courier Prime"
         }
     }
 
@@ -536,12 +541,17 @@ enum AppTypeface: String, Codable, CaseIterable, Sendable {
         case .americanTypewriter: return "American Typewriter"
         case .monaco: return "Monaco"
         case .courier: return "Courier New"
+        case .ebGaramond: return BundledFont.ebGaramond.family
+        case .courierPrime: return BundledFont.courierPrime.family
         }
     }
 
     /// Creates a SwiftUI Font with this typeface
     func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        if let family = fontFamily {
+        if let family = fontFamily, BundledFont.named(family) != nil {
+            // Bundled faces are one family with real weights, not "-Bold" names.
+            return Font.custom(family, size: size).weight(weight)
+        } else if let family = fontFamily {
             // Use custom font family
             let weightSuffix: String
             switch weight {
@@ -599,6 +609,9 @@ enum ContentTypeface: String, Codable, CaseIterable, Sendable {
     case menlo = "menlo"
     case monaco = "monaco"
     case courier = "courier"
+    // Bundled with DPUI (not shipped with macOS)
+    case ebGaramond = "eb_garamond"
+    case courierPrime = "courier_prime"
     case sfMono = "sf_mono"
 
     var label: String {
@@ -631,6 +644,8 @@ enum ContentTypeface: String, Codable, CaseIterable, Sendable {
         case .menlo: return "Menlo"
         case .monaco: return "Monaco"
         case .courier: return "Courier New"
+        case .ebGaramond: return "EB Garamond"
+        case .courierPrime: return "Courier Prime"
         case .sfMono: return "SF Mono"
         }
     }
@@ -694,6 +709,10 @@ enum ContentTypeface: String, Codable, CaseIterable, Sendable {
             return "Monaco, Menlo, 'SF Mono', 'Courier New', monospace"
         case .courier:
             return "'Courier New', Courier, monospace"
+        case .ebGaramond:
+            return BundledFont.ebGaramond.cssFontFamily
+        case .courierPrime:
+            return BundledFont.courierPrime.cssFontFamily
         case .sfMono:
             return "'SF Mono', Menlo, Monaco, 'Courier New', monospace"
         }
