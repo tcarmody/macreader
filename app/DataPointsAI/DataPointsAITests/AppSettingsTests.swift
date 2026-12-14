@@ -3,6 +3,7 @@ import Foundation
 import DPUI
 @testable import DataPointsAI
 
+@MainActor
 final class AppSettingsTests: XCTestCase {
     /// The settings API returns only the server's fields. Decoding fills the
     /// Mac-only ones with defaults, and the app used to assign that whole,
