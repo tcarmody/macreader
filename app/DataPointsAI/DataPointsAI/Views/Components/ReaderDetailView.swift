@@ -18,6 +18,8 @@ struct ReaderDetailView: View {
     @State private var showDelete = false
     @State private var summaryTask: Task<Void, Never>?
     @State private var scrollOffsets: [DetailTab: CGFloat] = [:]
+    /// The inspector's section, remembered per window.
+    @SceneStorage("reader.inspectorTab") private var inspectorTab: DetailTab = .ai
 
     private var fontSize: ArticleFontSize {
         appState.readerModeEnabled ? appState.settings.readerModeFontSize : appState.settings.articleFontSize
@@ -69,6 +71,9 @@ struct ReaderDetailView: View {
             }
             statusBar
         }
+        .inspector(isPresented: $appState.inspectorVisible) {
+            inspector.inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+        }
         .toolbar(id: "reader-toolbar") { readerToolbar.customizationBehavior(.reorderable) }
         .toolbarRole(.editor)
         .onChange(of: activeTab) { oldTab, newTab in
@@ -118,8 +123,35 @@ struct ReaderDetailView: View {
         } message: { Text("This deletes “\(item.title)” and its saved content.") }
     }
 
-    @ViewBuilder private var tabContent: some View {
-        switch activeTab {
+    /// Summary, Related or Ask beside the article (BLUESKY.md, "An inspector").
+    /// A second place to see them, not a replacement: the reader's own
+    /// sections stay. It is window furniture, so it keeps the system look
+    /// and takes no article theme.
+    private var inspector: some View {
+        VStack(spacing: 0) {
+            Picker("Inspector section", selection: $inspectorTab) {
+                ForEach(DetailTab.inspectorTabs, id: \.self) { tab in Text(tab.title).tag(tab) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .accessibilityLabel("Inspector section")
+            Divider()
+            ScrollView {
+                content(for: DetailTab.inspectorTabs.contains(inspectorTab) ? inspectorTab : .ai)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Inspector")
+    }
+
+    @ViewBuilder private var tabContent: some View { content(for: activeTab) }
+
+    @ViewBuilder private func content(for tab: DetailTab) -> some View {
+        switch tab {
         case .article:
             if let content = item.content, !content.isEmpty {
                 HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
@@ -271,6 +303,12 @@ struct ReaderDetailView: View {
             } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 .helpLabel("Share")
         }
+        ToolbarItem(id: "inspector", placement: .primaryAction, showsByDefault: true) {
+            Button { appState.inspectorVisible.toggle() } label: {
+                Label(appState.inspectorVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
+            }
+            .helpLabel(appState.inspectorVisible ? "Hide Inspector (⌥⌘I)" : "Show Inspector (⌥⌘I)")
+        }
         ToolbarItem(id: "more-actions", placement: .primaryAction, showsByDefault: true) {
             Menu {
                 if let url = item.url {
@@ -319,7 +357,9 @@ struct ReaderDetailView: View {
         case .extractAuthenticated: fetchContent(authenticated: true)
         case .login: showLogin = true
         case .summarize: summarize()
-        case .findRelated: activeTab = .related; findRelated()
+        case .findRelated:
+            if appState.inspectorVisible { inspectorTab = .related } else { activeTab = .related }
+            findRelated()
         case .quote: quote()
         case .promote: promote()
         case .delete: showDelete = true
@@ -358,7 +398,8 @@ struct ReaderDetailView: View {
     }
     private func summarize() {
         guard !isSummarizing else { return }
-        activeTab = .ai
+        // With the inspector showing the summary, the article stays put.
+        if !(appState.inspectorVisible && inspectorTab == .ai) { activeTab = .ai }
         isSummarizing = true
         operationError = nil
         summaryTask = Task {

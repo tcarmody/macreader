@@ -203,6 +203,12 @@ struct RSSReaderApp: App {
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
 
+                Button(appState.inspectorVisible ? "Hide Inspector" : "Show Inspector") {
+                    appState.inspectorVisible.toggle()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(appState.activeReaderItem == nil)
+
                 Divider()
 
                 // Reader Mode shortcut lives on the bare `f` key

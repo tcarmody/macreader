@@ -55,7 +55,13 @@ Taken chords worth knowing before adding one:
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
 ⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
 ⌥⌘1 Reading Layout  ⌥⌘2 Quoting Layout     ⌥⌘3 Writing Layout
+⌥⌘I Show Inspector
 ```
+
+The inspector (`.inspector` on the reader, View > Show Inspector, and a
+`sidebar.right` toolbar button) shows Summary, Related or Ask beside the
+article. It doesn't replace the reader's own sections, and it keeps the
+system look: no article theme.
 
 The three layouts (View menu, `ReaderLayout`) are arrangements, not
 modes. Reading shows the sidebar, list and reader. Quoting leaves the

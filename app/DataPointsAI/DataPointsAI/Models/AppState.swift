@@ -115,6 +115,10 @@ class AppState: ObservableObject {
     // directly on a specific tab (e.g. Chat, Related, AI Summary).
     @Published var pendingDetailTab: DetailTab?
     @Published var pendingReaderCommand: ReaderCommand?
+    /// The reader's inspector (Summary, Related, Ask beside the article).
+    @Published var inspectorVisible: Bool = UserDefaults.standard.bool(forKey: "reader.inspectorVisible") {
+        didSet { UserDefaults.standard.set(inspectorVisible, forKey: "reader.inspectorVisible") }
+    }
     /// The text selected in the reader's article, "" when there is none.
     /// Quote to Draft reads it; the Reader menu enables on it.
     @Published var readerSelection: String = ""
