@@ -6,10 +6,17 @@ import Foundation
 final class APIClient {
     private let baseURL: URL
     private let session: URLSession
+    private let retryDelays: [TimeInterval]
+    private let reconnect: BackendReconnectState
 
     /// The hosted backend that both this app and the web app share. Featuring,
     /// reading state, etc. all write here so they're visible to every user.
     nonisolated static let defaultBaseURL = URL(string: "https://macreader-production.up.railway.app")!
+
+    /// Pauses between attempts when the backend is restarting: about 90
+    /// seconds in all, enough to cover a Railway redeploy (stopping the old
+    /// container, then starting and warming up the new one).
+    nonisolated static let defaultRetryDelays: [TimeInterval] = [1, 2, 4, 8, 10, 10, 10, 15, 15, 15]
 
     /// - Parameters:
     ///   - baseURL: backend to talk to (defaults to the shared hosted backend).
@@ -19,19 +26,32 @@ final class APIClient {
         self.init(baseURL: baseURL, apiKey: KeychainService.shared.backendAPIKey())
     }
 
-    init(baseURL: URL = APIClient.defaultBaseURL, apiKey: String?, session: URLSession? = nil) {
+    /// - Parameters:
+    ///   - retryDelays: pauses between attempts while the backend is
+    ///     restarting; an empty list turns retrying off.
+    ///   - reconnect: told while a request is retrying, so the UI can say so.
+    init(
+        baseURL: URL = APIClient.defaultBaseURL,
+        apiKey: String?,
+        session: URLSession? = nil,
+        retryDelays: [TimeInterval] = APIClient.defaultRetryDelays,
+        reconnect: BackendReconnectState = .shared
+    ) {
         self.baseURL = baseURL
         let config = URLSessionConfiguration.default
         if let apiKey, !apiKey.isEmpty {
             config.httpAdditionalHeaders = ["X-API-Key": apiKey]
         }
         self.session = session ?? URLSession(configuration: config)
+        self.retryDelays = retryDelays
+        self.reconnect = reconnect
     }
 
     // MARK: - Health
 
+    /// Not retried: the status indicator should show what the backend says now.
     func healthCheck() async throws -> APIStatus {
-        return try await get(path: "/status")
+        return try await get(path: "/status", retry: false)
     }
 
     // MARK: - Articles
@@ -111,7 +131,8 @@ final class APIClient {
 
         let _: EmptyResponse = try await post(
             path: "/articles/\(articleId)/read",
-            queryItems: queryItems
+            queryItems: queryItems,
+            retry: true  // sets a state, so safe to repeat
         )
     }
 
@@ -147,7 +168,8 @@ final class APIClient {
     func bulkMarkRead(articleIds: [Int], isRead: Bool = true) async throws {
         let _: BulkOperationResponse = try await post(
             path: "/articles/bulk/read",
-            body: BulkMarkReadRequest(articleIds: articleIds, isRead: isRead)
+            body: BulkMarkReadRequest(articleIds: articleIds, isRead: isRead),
+            retry: true
         )
     }
 
@@ -156,7 +178,8 @@ final class APIClient {
         queryItems.append(URLQueryItem(name: "is_read", value: String(isRead)))
         let _: BulkOperationResponse = try await post(
             path: "/articles/feed/\(feedId)/read",
-            queryItems: queryItems
+            queryItems: queryItems,
+            retry: true
         )
     }
 
@@ -165,7 +188,8 @@ final class APIClient {
         queryItems.append(URLQueryItem(name: "is_read", value: String(isRead)))
         let _: BulkOperationResponse = try await post(
             path: "/articles/all/read",
-            queryItems: queryItems
+            queryItems: queryItems,
+            retry: true
         )
     }
 
@@ -205,11 +229,12 @@ final class APIClient {
     }
 
     func refreshFeeds() async throws {
-        let _: EmptyResponse = try await post(path: "/feeds/refresh")
+        // The backend runs one refresh at a time, so a repeat is harmless.
+        let _: EmptyResponse = try await post(path: "/feeds/refresh", retry: true)
     }
 
     func refreshFeed(id: Int) async throws {
-        let _: EmptyResponse = try await post(path: "/feeds/\(id)/refresh")
+        let _: EmptyResponse = try await post(path: "/feeds/\(id)/refresh", retry: true)
     }
 
     // MARK: - OPML Import/Export
@@ -425,7 +450,8 @@ final class APIClient {
         queryItems.append(URLQueryItem(name: "is_read", value: String(isRead)))
         let _: EmptyResponse = try await post(
             path: "/standalone/\(id)/read",
-            queryItems: queryItems
+            queryItems: queryItems,
+            retry: true
         )
     }
 
@@ -674,11 +700,11 @@ final class APIClient {
 
     private func get<T: Decodable>(
         path: String,
-        queryItems: [URLQueryItem] = []
+        queryItems: [URLQueryItem] = [],
+        retry: Bool = true
     ) async throws -> T {
-        let url = buildURL(path: path, queryItems: queryItems)
-        let (data, response) = try await session.data(from: url)
-        try validateResponse(response, data: data)
+        let request = URLRequest(url: buildURL(path: path, queryItems: queryItems))
+        let data = try await send(request, retry: retry)
         do {
             return try JSONHelper.decode(T.self, from: data)
         } catch let decodingError as DecodingError {
@@ -693,17 +719,18 @@ final class APIClient {
         }
     }
 
+    /// POSTs aren't retried unless the caller says repeating one is safe.
     private func post<T: Decodable>(
         path: String,
-        queryItems: [URLQueryItem] = []
+        queryItems: [URLQueryItem] = [],
+        retry: Bool = false
     ) async throws -> T {
         let url = buildURL(path: path, queryItems: queryItems)
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let (data, response) = try await session.data(for: request)
-        try validateResponse(response, data: data)
+        let data = try await send(request, retry: retry)
         do {
             return try JSONHelper.decode(T.self, from: data)
         } catch {
@@ -715,7 +742,8 @@ final class APIClient {
         path: String,
         body: B,
         queryItems: [URLQueryItem] = [],
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        retry: Bool = false
     ) async throws -> T {
         let url = buildURL(path: path, queryItems: queryItems)
         var request = URLRequest(url: url)
@@ -727,8 +755,7 @@ final class APIClient {
             request.timeoutInterval = timeout
         }
 
-        let (data, response) = try await session.data(for: request)
-        try validateResponse(response, data: data)
+        let data = try await send(request, retry: retry)
         do {
             return try JSONHelper.decode(T.self, from: data)
         } catch {
@@ -746,8 +773,7 @@ final class APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONHelper.encode(body)
 
-        let (data, response) = try await session.data(for: request)
-        try validateResponse(response, data: data)
+        let data = try await send(request, retry: true)
         do {
             return try JSONHelper.decode(T.self, from: data)
         } catch {
@@ -760,12 +786,50 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
 
-        let (data, response) = try await session.data(for: request)
-        try validateResponse(response, data: data)
+        let data = try await send(request, retry: true)
         do {
             return try JSONHelper.decode(T.self, from: data)
         } catch {
             throw APIError.decodingError(error.localizedDescription)
+        }
+    }
+
+    /// Send a request and return its body, or throw for a non-2xx response.
+    ///
+    /// With `retry`, a gateway error (502/503/504) or a dropped connection is
+    /// taken to mean the backend is restarting: the request is sent again
+    /// after each of `retryDelays`, and `reconnect` reports it meanwhile so
+    /// the UI can say so. When the delays run out, the last failure is thrown.
+    private func send(_ request: URLRequest, retry: Bool) async throws -> Data {
+        let delays = retry ? retryDelays : []
+        var attempt = 0
+        var reportedReconnecting = false
+        defer {
+            if reportedReconnecting { reconnect.end() }
+        }
+
+        while true {
+            let canRetry = attempt < delays.count
+            do {
+                let (data, response) = try await session.data(for: request)
+                if canRetry,
+                   let http = response as? HTTPURLResponse,
+                   TransientBackendFailure.isTransient(statusCode: http.statusCode) {
+                    // fall through to wait and retry
+                } else {
+                    try validateResponse(response, data: data)
+                    return data
+                }
+            } catch {
+                guard canRetry, TransientBackendFailure.isTransient(error) else { throw error }
+            }
+
+            if !reportedReconnecting {
+                reportedReconnecting = true
+                reconnect.begin()
+            }
+            try await Task.sleep(nanoseconds: UInt64(delays[attempt] * 1_000_000_000))
+            attempt += 1
         }
     }
 

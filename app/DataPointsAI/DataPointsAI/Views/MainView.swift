@@ -8,6 +8,7 @@ struct MainView: View {
     @State private var searchTask: Task<Void, Never>? = nil
     @StateObject private var keyboardManager = KeyboardShortcutManager.shared
     @StateObject private var articleScrollState = ArticleScrollState()
+    @ObservedObject private var backendReconnect = BackendReconnectState.shared
     @State private var keyboardMonitor: Any?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -100,9 +101,15 @@ struct MainView: View {
             if appState.isOffline {
                 OfflineBanner()
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if backendReconnect.isReconnecting {
+                // The backend is restarting (usually a redeploy); requests
+                // are being retried rather than failing.
+                ReconnectingBanner()
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(.easeInOut(duration: 0.3), value: appState.isOffline)
+        .animation(.easeInOut(duration: 0.3), value: backendReconnect.isReconnecting)
         .overlay(alignment: .bottom) {
             // Show pending key indicator for multi-key sequences
             if keyboardManager.pendingKey != nil {
@@ -536,6 +543,28 @@ struct OfflineBanner: View {
         .padding(.vertical, 8)
         .background(.orange.opacity(0.9))
         .foregroundStyle(.white)
+    }
+}
+
+/// Shown while requests are waiting for the backend to come back, typically
+/// during a redeploy. Nothing to do: the app retries on its own.
+struct ReconnectingBanner: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+                .controlSize(.small)
+                .tint(.white)
+
+            Text("The DataPoints server is restarting. Retrying automatically…")
+                .font(.caption)
+
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.blue.opacity(0.9))
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .combine)
     }
 }
 
