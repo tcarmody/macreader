@@ -141,8 +141,11 @@ class StoryGroupService:
         window_hours: int = 48,
         force_refresh: bool = False,
         admin: bool = True,
+        until: datetime | None = None,
     ) -> list[StoryGroup]:
         """Return story groups for a time window, using cache when fresh.
+
+        `until` (exclusive) closes the window; without it the window runs to now.
 
         Flow:
         1. Fetch articles in the window from DB.
@@ -155,10 +158,12 @@ class StoryGroupService:
         the canonical full groups for the window). The in-memory cache is keyed on the
         article-id set, so non-admin and admin runs never collide there.
         """
-        period_end = datetime.now()
+        period_end = until or datetime.now()
         period_start = since
 
-        articles = self._db.get_articles_since(since=since, feed_ids=feed_ids, limit=300, admin=admin)
+        articles = self._db.get_articles_since(
+            since=since, feed_ids=feed_ids, limit=300, admin=admin, until=until
+        )
         if len(articles) < 2:
             return []
 

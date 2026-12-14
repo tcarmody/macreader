@@ -323,9 +323,10 @@ class Database:
         feed_ids: list[int] | None = None,
         limit: int = 300,
         admin: bool = True,
+        until: datetime | None = None,
     ) -> list[DBArticle]:
         """Fetch recent shared RSS articles for story-group detection (no user state)."""
-        return self.articles.get_shared_since(since, feed_ids, limit, admin)
+        return self.articles.get_shared_since(since, feed_ids, limit, admin, until=until)
 
     def update_article_content(self, article_id: int, content: str):
         self.articles.update_content(article_id, content)

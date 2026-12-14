@@ -30,5 +30,30 @@ enum ReaderLayout: String, CaseIterable, Identifiable {
     }
 
     /// `composer://draft`: Composer opens its current draft in a window.
-    static let draftWindowLink = URL(string: "composer://draft")
+    static let plainDraftWindowLink = URL(string: "composer://draft")
+
+    /// How much of the screen the draft takes, as Composer's `tile` value:
+    /// half for Quoting, two thirds for Writing. Reading tiles nothing.
+    var draftShare: (name: String, fraction: CGFloat)? {
+        switch self {
+        case .reading: return nil
+        case .quoting: return ("half", 0.5)
+        case .writing: return ("twoThirds", 2.0 / 3.0)
+        }
+    }
+
+    /// `composer://draft?tile=…`: Composer opens its draft window on the
+    /// right of the screen, at this layout's share.
+    var draftWindowLink: URL? {
+        guard let share = draftShare else { return Self.plainDraftWindowLink }
+        return URL(string: "composer://draft?tile=\(share.name)")
+    }
+
+    /// This window's frame: the left of the screen's visible frame, leaving
+    /// the draft's share to Composer.
+    func readerFrame(in visible: CGRect) -> CGRect? {
+        guard let share = draftShare else { return nil }
+        let width = visible.width - (visible.width * share.fraction).rounded()
+        return CGRect(x: visible.minX, y: visible.minY, width: width, height: visible.height)
+    }
 }

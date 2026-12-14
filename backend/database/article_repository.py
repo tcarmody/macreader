@@ -210,6 +210,7 @@ class ArticleRepository:
         feed_ids: list[int] | None = None,
         limit: int = 300,
         admin: bool = True,
+        until: datetime | None = None,
     ) -> list[DBArticle]:
         """Fetch recent shared RSS articles (no per-user state needed).
 
@@ -231,6 +232,10 @@ class ArticleRepository:
               )
         """
         params: list = [since.isoformat(), since.isoformat()]
+
+        if until is not None:
+            query += " AND COALESCE(a.published_at, a.created_at) < ?"
+            params.append(until.isoformat())
 
         if not admin:
             query += """ AND (
