@@ -212,8 +212,8 @@ enum ArticleFilter: Hashable, Codable {
         case .today: return "sun.max.fill"
         case .bookmarked: return "bookmark.fill"
         case .featured: return "star.fill"
-        case .summarized: return "sparkles"
-        case .unsummarized: return "sparkles.rectangle.stack"
+        case .summarized: return FeatureSymbol.summarize
+        case .unsummarized: return FeatureSymbol.unsummarized
         case .feed: return "dot.radiowaves.up.forward"
         case .topic: return "tag.fill"
         case .savedSearch: return "bookmark.fill"

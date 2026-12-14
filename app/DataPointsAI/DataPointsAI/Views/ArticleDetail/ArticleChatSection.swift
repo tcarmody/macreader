@@ -182,7 +182,7 @@ struct ArticleChatSection: View {
         HStack(alignment: .top, spacing: 8) {
             if message.isAssistant {
                 // Assistant avatar
-                Image(systemName: "sparkles")
+                Image(systemName: FeatureSymbol.ask)
                     .font(.caption)
                     .foregroundStyle(.purple)
                     .frame(width: 24, height: 24)
@@ -248,7 +248,7 @@ struct ArticleChatSection: View {
 
     private var sendingIndicator: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "sparkles")
+            Image(systemName: FeatureSymbol.ask)
                 .font(.caption)
                 .foregroundStyle(.purple)
                 .frame(width: 24, height: 24)

@@ -95,9 +95,21 @@ Midnight, plus Auto) are the sanctioned exception to MACUX.md's
 changes, and they need contrast-mode variants. See
 [ArticleTheme.swift](app/DataPointsAI/DataPointsAI/Models/ArticleTheme.swift).
 
-Themes paint the list and the reader's section and status bars too
-(`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
-look alone.
+Themes paint the article list and the reader's section and status bars
+too (`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
+look alone. They stop there: the title bar, toolbar, sidebar and Settings
+keep the system appearance and the user's accent colour. Don't apply a
+theme's colours, tint or light/dark choice to the window root.
+
+## Feature symbols
+
+There is no AI mark: no `sparkles`. Each model-backed feature shows the SF
+Symbol for what it does, from
+[Models/FeatureSymbol.swift](app/DataPointsAI/DataPointsAI/Models/FeatureSymbol.swift)
+(the table is in datapoints-common `docs/UI-LANGUAGE.md`, principle 6).
+Where a surface must say that text came from a model, it says so in words
+with a quiet "Generated" badge. The web app uses the nearest lucide icon
+(`Text` for summaries).
 
 ## Text size
 

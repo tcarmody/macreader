@@ -58,7 +58,7 @@ struct ReaderRow: View {
                     Spacer(minLength: 4)
                     if isFeatured { Image(systemName: "star.fill").help("Featured") }
                     if isBookmarked { Image(systemName: "bookmark.fill").help("Bookmarked") }
-                    if hasSummary { Image(systemName: "sparkles").help("Summary available") }
+                    if hasSummary { Image(systemName: FeatureSymbol.summarize).help("Summary available") }
                     if hasRelated { Image(systemName: "link").help("Related articles available") }
                     if hasChat { Image(systemName: "bubble.left").help("Has an Ask conversation") }
                     if isInComposer { Image(systemName: "paperplane").help("In Composer") }

@@ -1,4 +1,4 @@
-import { BookMarked, Star, Sparkles, FileText, Link as LinkIcon } from 'lucide-react'
+import { BookMarked, Star, Text, FileText, Link as LinkIcon } from 'lucide-react'
 import { cn, formatDate, stripHtml, smartQuotes } from '@/lib/utils'
 import { SourceTag } from '@/components/ui/source-tag'
 import type { Article, StandaloneItem } from '@/types'
@@ -52,7 +52,7 @@ export function ArticleCard({
 
       {article.summary_short && (
         <div className="mt-2.5 inline-flex items-center gap-1 text-xs text-purple-600/80 dark:text-purple-300/80">
-          <Sparkles className="h-3 w-3" />
+          <Text className="h-3 w-3" />
           AI summary inside
         </div>
       )}

@@ -127,7 +127,7 @@ struct ArticleRow: View {
             } label: {
                 Label(
                     hasSummary ? "Regenerate Summary" : "Summarize",
-                    systemImage: hasSummary ? "arrow.clockwise" : "sparkles"
+                    systemImage: hasSummary ? "arrow.clockwise" : FeatureSymbol.summarize
                 )
             }
 

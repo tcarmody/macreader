@@ -211,7 +211,7 @@ struct LibraryView: View {
                 ShareLink(item: item.url) { Label("Share", systemImage: "square.and.arrow.up") }
             }
             Divider()
-            Button(item.summaryShort == nil ? "Summarize" : "Regenerate Summary", systemImage: item.summaryShort == nil ? "sparkles" : "arrow.clockwise") {
+            Button(item.summaryShort == nil ? "Summarize" : "Regenerate Summary", systemImage: item.summaryShort == nil ? FeatureSymbol.summarize : "arrow.clockwise") {
                 Task {
                     await appState.loadLibraryItemDetail(for: item)
                     if appState.selectedLibraryItemDetail?.id == item.id { appState.pendingDetailTab = .ai }

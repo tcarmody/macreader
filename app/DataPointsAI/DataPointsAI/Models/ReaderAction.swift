@@ -91,7 +91,7 @@ extension ReaderAction {
 
     static let summarize = ReaderAction(
         id: "summarize", command: .summarize, section: .intelligence,
-        systemImage: "sparkles", shortcut: nil,
+        systemImage: FeatureSymbol.summarize, shortcut: nil,
         role: nil,
         titleFor: { $0?.summaryFull == nil ? "Generate Summary" : "Regenerate Summary" },
         availableFor: { _ in true },

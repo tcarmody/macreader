@@ -211,7 +211,7 @@ struct ReaderDetailView: View {
                 Text(isSummarizing ? "Generating summary…" : isFetching ? "Extracting content…" : isPromoting ? "Sending to Composer…" : "Finding related articles…")
             } else {
                 if let readTime = item.readTime { Text(readTime) }
-                if item.summaryFull != nil { Label("Summarized", systemImage: "sparkles") }
+                if item.summaryFull != nil { Label("Summarized", systemImage: FeatureSymbol.summarize) }
             }
             Spacer(minLength: 4)
             Text("\(Int(scrollState.scrollProgress * 100))%")
@@ -448,7 +448,7 @@ private struct ReaderSummarySection: View {
                     .textSelection(.enabled)
             }
             if item.summaryFull == nil && !isSummarizing {
-                Button("Generate Summary", systemImage: "sparkles", action: onGenerate).buttonStyle(.bordered)
+                Button("Generate Summary", systemImage: FeatureSymbol.summarize, action: onGenerate).buttonStyle(.bordered)
             }
             if !item.keyPoints.isEmpty {
                 ReaderKeyPointsSection(keyPoints: item.keyPoints, fontSize: fontSize,

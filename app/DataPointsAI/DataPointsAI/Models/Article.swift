@@ -483,7 +483,7 @@ enum GroupByMode: String, CaseIterable, Sendable {
         switch self {
         case .date: return "calendar"
         case .feed: return "newspaper"
-        case .topic: return "sparkles"
+        case .topic: return FeatureSymbol.topics
         }
     }
 }

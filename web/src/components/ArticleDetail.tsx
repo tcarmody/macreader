@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import {
   BookMarked,
   ExternalLink,
-  Sparkles,
+  Text,
   Check,
   Circle,
   Share2,
@@ -633,7 +633,7 @@ export function ArticleDetail() {
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-purple-500" />
+                    <Text className="h-5 w-5 text-purple-500" />
                     <h2 className="text-lg font-semibold text-purple-700 dark:text-purple-300">
                       AI Summary
                     </h2>
@@ -704,7 +704,7 @@ export function ArticleDetail() {
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-4">
-                    <Sparkles className="h-12 w-12 opacity-20" />
+                    <Text className="h-12 w-12 opacity-20" />
                     <div>
                       <p className="text-lg font-medium mb-1">No summary yet</p>
                       <p className="text-sm">Generate an AI summary to see key insights and highlights</p>
@@ -721,7 +721,7 @@ export function ArticleDetail() {
                       side="top"
                     >
                       <Button onClick={handleSummarize} disabled={!!article.summary_full}>
-                        <Sparkles className="h-4 w-4 mr-2" />
+                        <Text className="h-4 w-4 mr-2" />
                         Generate Summary
                       </Button>
                     </SmartTooltip>
@@ -776,7 +776,7 @@ export function ArticleDetail() {
             className="pointer-events-auto flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-sm font-medium shadow-lg hover:bg-purple-700 active:scale-95 transition-all animate-in slide-in-from-bottom-2 duration-200"
             onClick={() => setActiveTab('ai')}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <Text className="h-3.5 w-3.5" />
             AI Summary
           </button>
         </div>

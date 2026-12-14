@@ -458,7 +458,7 @@ struct NewsletterSetupWizardView: View {
                     Label("Auto-import enabled", systemImage: "checkmark.circle")
                 }
                 if autoSummarize {
-                    Label("Auto-summarize enabled", systemImage: "sparkles")
+                    Label("Auto-summarize enabled", systemImage: FeatureSymbol.summarize)
                 }
                 if deleteAfterImport {
                     Label("Delete after import enabled", systemImage: "trash")

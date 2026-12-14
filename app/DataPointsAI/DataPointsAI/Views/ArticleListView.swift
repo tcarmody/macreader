@@ -372,9 +372,13 @@ struct EmptyArticlesView: View {
         case .bookmarked:
             NoBookmarksIllustration()
         case .featured:
-            SparklesIllustration()
-        case .summarized, .unsummarized, .topic:
-            SparklesIllustration()
+            FeatureIllustration(systemName: "star")
+        case .summarized:
+            FeatureIllustration(systemName: FeatureSymbol.summarize)
+        case .unsummarized:
+            FeatureIllustration(systemName: FeatureSymbol.unsummarized)
+        case .topic:
+            FeatureIllustration(systemName: FeatureSymbol.topics)
         case .feed, .savedSearch, .library:
             NoArticlesIllustration()
         }
@@ -586,33 +590,19 @@ struct NoBookmarksIllustration: View {
     }
 }
 
-/// Illustration for summarized/unsummarized states - sparkles
-struct SparklesIllustration: View {
+/// Illustration for the featured, summarized, unsummarized and topic
+/// empty states: the filter's own symbol on a quiet disc.
+struct FeatureIllustration: View {
+    let systemName: String
+
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.purple.opacity(0.1))
+                .fill(Color.secondary.opacity(0.1))
 
-            // Large sparkle
-            Image(systemName: "sparkle")
-                .font(.system(size: 40))
-                .foregroundStyle(.purple.opacity(0.6))
-
-            // Small sparkles around
-            Image(systemName: "sparkle")
-                .font(.system(size: 16))
-                .foregroundStyle(.purple.opacity(0.4))
-                .offset(x: 30, y: -20)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 12))
-                .foregroundStyle(.purple.opacity(0.3))
-                .offset(x: -25, y: 25)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 14))
-                .foregroundStyle(.purple.opacity(0.35))
-                .offset(x: -30, y: -15)
+            Image(systemName: systemName)
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -646,7 +636,7 @@ struct GroupSectionHeader: View {
         case .feed:
             return "newspaper.fill"
         case .topic:
-            return "sparkles"
+            return FeatureSymbol.topics
         }
     }
 

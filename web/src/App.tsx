@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Server, Sparkles, Rss, ExternalLink } from 'lucide-react'
+import { Server, Text, Rss, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ToastProvider } from '@/components/ui/toast'
 import { Sidebar } from '@/components/Sidebar'
@@ -162,7 +162,7 @@ function AppContent() {
                 </div>
                 <div>
                   <h3 className="font-medium mb-1 flex items-center gap-2">
-                    <Sparkles className="h-4 w-4" />
+                    <Text className="h-4 w-4" />
                     Enable AI features
                   </h3>
                   <p className="text-sm text-muted-foreground">
