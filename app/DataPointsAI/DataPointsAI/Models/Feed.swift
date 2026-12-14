@@ -328,6 +328,24 @@ struct AppSettings: Codable, Sendable {
     )
 }
 
+extension AppSettings {
+    /// These settings with the server-side fields taken from `server`.
+    ///
+    /// The API only knows the fields in `CodingKeys`, so a decoded response
+    /// carries defaults for everything kept on this Mac (font sizes, theme,
+    /// typefaces, archive rules). Assigning it whole reset those every time
+    /// the app refreshed.
+    func adoptingServerFields(from server: AppSettings) -> AppSettings {
+        var merged = self
+        merged.refreshIntervalMinutes = server.refreshIntervalMinutes
+        merged.autoSummarize = server.autoSummarize
+        merged.markReadOnOpen = server.markReadOnOpen
+        merged.defaultModel = server.defaultModel
+        merged.llmProvider = server.llmProvider
+        return merged
+    }
+}
+
 /// Font size options for article content
 enum ArticleFontSize: String, Codable, CaseIterable, Sendable {
     case small = "small"

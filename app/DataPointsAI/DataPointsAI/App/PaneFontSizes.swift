@@ -130,6 +130,7 @@ extension View {
 
 private struct FontPaneScope: ViewModifier {
     @EnvironmentObject private var sizes: PaneFontSizes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pane: FontPane
 
     func body(content: Content) -> some View {
@@ -137,6 +138,8 @@ private struct FontPaneScope: ViewModifier {
         content
             .environment(\.paneFontScale, scale)
             .font(scale == 1 ? .body : .system(size: Font.TextStyle.body.macPointSize * scale))
+            // Text and rows ease to the new size instead of jumping.
+            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: scale)
             .focusedValue(\.fontPane, pane)
             // Panes of static text never take keyboard focus, so a click counts too.
             .simultaneousGesture(TapGesture().onEnded {

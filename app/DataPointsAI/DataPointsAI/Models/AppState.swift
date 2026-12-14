@@ -405,7 +405,7 @@ class AppState: ObservableObject {
 
             feeds = try await feedsTask
             articles = try await articlesTask
-            settings = try await settingsTask
+            settings = settings.adoptingServerFields(from: try await settingsTask)
 
             let feedURLs = feeds.map { $0.url }
             Task.detached {

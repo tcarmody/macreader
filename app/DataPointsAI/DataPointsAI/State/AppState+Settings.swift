@@ -5,28 +5,13 @@ import DPUI
 extension AppState {
 
     func updateSettings(_ newSettings: AppSettings) async throws {
-        let savedAppearance = (
-            fontSize: newSettings.articleFontSize,
-            lineSpacing: newSettings.articleLineSpacing,
-            listDensity: newSettings.listDensity,
-            notifications: newSettings.notificationsEnabled,
-            appTypeface: newSettings.appTypeface,
-            contentTypeface: newSettings.contentTypeface,
-            articleTheme: newSettings.articleTheme
-        )
-
-        var updatedSettings = try await apiClient.updateSettings(newSettings)
-
-        updatedSettings.articleFontSize = savedAppearance.fontSize
-        updatedSettings.articleLineSpacing = savedAppearance.lineSpacing
-        updatedSettings.listDensity = savedAppearance.listDensity
-        updatedSettings.notificationsEnabled = savedAppearance.notifications
-        updatedSettings.appTypeface = savedAppearance.appTypeface
-        updatedSettings.contentTypeface = savedAppearance.contentTypeface
-        updatedSettings.articleTheme = savedAppearance.articleTheme
-
-        settings = updatedSettings
+        // Apply and keep the local settings first, so a font size or theme
+        // sticks even when the server is unreachable.
+        settings = newSettings
         saveLocalSettings()
+        let updated = try await apiClient.updateSettings(newSettings)
+        // The response carries only the server's fields; keep the rest.
+        settings = settings.adoptingServerFields(from: updated)
     }
 
     internal func saveLocalSettings() {
@@ -42,6 +27,8 @@ extension AppState {
         UserDefaults.standard.set(settings.autoArchiveDays, forKey: "autoArchiveDays")
         UserDefaults.standard.set(settings.archiveKeepBookmarked, forKey: "archiveKeepBookmarked")
         UserDefaults.standard.set(settings.archiveKeepUnread, forKey: "archiveKeepUnread")
+        UserDefaults.standard.set(settings.readerModeFontSize.rawValue, forKey: "readerModeFontSize")
+        UserDefaults.standard.set(settings.readerModeLineSpacing.rawValue, forKey: "readerModeLineSpacing")
         saveWindowState()
     }
 
@@ -95,6 +82,14 @@ extension AppState {
         }
         if UserDefaults.standard.object(forKey: "archiveKeepUnread") != nil {
             settings.archiveKeepUnread = UserDefaults.standard.bool(forKey: "archiveKeepUnread")
+        }
+        if let raw = UserDefaults.standard.string(forKey: "readerModeFontSize"),
+           let size = ArticleFontSize(rawValue: raw) {
+            settings.readerModeFontSize = size
+        }
+        if let raw = UserDefaults.standard.string(forKey: "readerModeLineSpacing"),
+           let spacing = ArticleLineSpacing(rawValue: raw) {
+            settings.readerModeLineSpacing = spacing
         }
 
         loadWindowState()
