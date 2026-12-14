@@ -1,4 +1,4 @@
-.PHONY: setup run test clean init-db rebuild app app-build app-sign app-verify app-run app-clean format typecheck
+.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean format typecheck
 
 # Setup development environment. uv installs the Python in .python-version
 # (3.14) itself, so the system python3 doesn't matter. Install uv once with
@@ -6,12 +6,18 @@
 setup:
 	uv sync
 	mkdir -p data
-	@echo "Setup complete. Copy .env.example to .env and add your API key."
+	@echo "Setup complete. Secrets come from Railway (railway login && railway link),"
+	@echo "or copy .env.example to .env to work without it."
 	@echo "Run 'make run' to start the server."
 
-# Run development server
+# Run development server. Secrets come from Railway's "development"
+# environment when the CLI is linked and logged in, else from .env (see
+# scripts/with_secrets.py). `make run-dotenv` skips Railway.
 run:
-	uv run uvicorn backend.server:app --reload --port 5005
+	uv run python scripts/with_secrets.py -m uvicorn backend.server:app --reload --port 5005
+
+run-dotenv:
+	SECRETS_SOURCE=dotenv uv run uvicorn backend.server:app --reload --port 5005
 
 # Run tests
 test:

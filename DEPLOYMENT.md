@@ -273,7 +273,11 @@ Enable user login via Google and/or GitHub:
 1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
 2. Create a new OAuth 2.0 Client ID
 3. Set authorized redirect URI to: `https://your-railway-url/auth/callback/google`
-4. Copy the Client ID and Client Secret to Railway environment variables
+4. For local runs, also add `http://localhost:5005/auth/callback/google`,
+   `http://127.0.0.1:5005/auth/callback/google`, and (Gmail, which shares this
+   client unless `GMAIL_CLIENT_ID` is set) `http://127.0.0.1:5005/gmail/auth/callback`.
+   Without them Google rejects a local sign-in with `redirect_uri_mismatch`.
+5. Copy the Client ID and Client Secret to Railway environment variables
 
 **Setting up GitHub OAuth:**
 
@@ -343,7 +347,7 @@ For local development, you don't need cloud services:
 
 ```bash
 # Terminal 1: Start backend
-uv run uvicorn backend.server:app --reload --port 5005
+make run
 
 # Terminal 2: Start frontend
 cd web
@@ -351,6 +355,30 @@ npm run dev
 ```
 
 The frontend dev server proxies `/api` requests to `localhost:5005` automatically.
+
+### Secrets for local runs come from Railway
+
+`make run` and the Mac app start the backend through `scripts/with_secrets.py`,
+which reads the linked service's variables from a Railway environment named
+`development` (override with `RAILWAY_DEV_ENVIRONMENT`), so the Google OAuth
+client and API keys don't need to sit in a local `.env`. It never reads
+production. One-time setup on each machine:
+
+```bash
+brew install railway
+railway login
+railway link        # in this repo: pick the project and the DataPoints service
+```
+
+The `development` environment should hold only secrets. `PORT`, `DB_PATH`,
+`CACHE_DIR`, `CORS_ORIGINS`, `OAUTH_FRONTEND_URL` and every `RAILWAY_*` variable are
+ignored locally even if set there, and anything already in the environment
+(shell exports, the Mac app's Keychain keys) wins over Railway.
+
+When the CLI is missing, logged out or offline, or the environment doesn't
+exist, the backend logs `[secrets] WARNING: Railway unavailable, using .env`
+with the reason and starts on `.env` alone. `make run-dotenv` (or
+`SECRETS_SOURCE=dotenv`) skips Railway on purpose.
 
 ---
 
