@@ -4,6 +4,8 @@ import Foundation
 /// (Reader > Quote to Draft). Composer appends it to its current draft as a
 /// blockquote with a citation; its `QuoteLink` reads the same query items.
 enum ComposerQuoteLink {
+    static let composerBundleID = "com.tcarmody.composer"
+
     /// Composer cuts longer passages at the same length.
     static let maxLength = 20_000
 

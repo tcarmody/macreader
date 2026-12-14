@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 @testable import DataPointsAI
 
+@MainActor
 final class QuoteToDraftTests: XCTestCase {
     private func query(_ url: URL) -> [String: String] {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

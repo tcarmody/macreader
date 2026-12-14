@@ -308,9 +308,20 @@ extension AppState {
         // Composer takes the quote in the background; the reader keeps focus.
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
+        // A Composer that is already open gets the quote, whichever copy
+        // LaunchServices would otherwise pick for composer:// links.
+        let running = NSRunningApplication
+            .runningApplications(withBundleIdentifier: ComposerQuoteLink.composerBundleID)
+            .first?.bundleURL
         let opened = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            NSWorkspace.shared.open(link, configuration: configuration) { _, error in
-                continuation.resume(returning: error == nil)
+            if let running {
+                NSWorkspace.shared.open([link], withApplicationAt: running, configuration: configuration) { _, error in
+                    continuation.resume(returning: error == nil)
+                }
+            } else {
+                NSWorkspace.shared.open(link, configuration: configuration) { _, error in
+                    continuation.resume(returning: error == nil)
+                }
             }
         }
         guard opened else { throw ComposerQuoteLink.Failure.composerUnavailable }
