@@ -31,6 +31,16 @@ struct StoryThreads: Equatable, Sendable {
 
     var isEmpty: Bool { storyOf.isEmpty }
 
+    /// The windows the list asks the backend for: the last `days`, newest
+    /// first, in two-day pieces. One detection pass only reads so much text,
+    /// so a week in one window would leave most of it unread.
+    static func windows(endingAt now: Date, days: Int = 8, step: Int = 2) -> [(since: Date, until: Date)] {
+        stride(from: 0, to: days, by: step).map { start in
+            let until = now.addingTimeInterval(-Double(start) * 86_400)
+            return (until.addingTimeInterval(-Double(step) * 86_400), until)
+        }
+    }
+
     /// Arranges one section of the list. The first article of each story, in
     /// the order given, leads it. A collapsed story hides its other articles;
     /// an expanded one lists them straight after the lead. A story with only

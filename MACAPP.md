@@ -80,8 +80,9 @@ View > Group by Story (off by default) folds same-event articles into
 one row, the way Mail shows a conversation: the first article in the
 section's order leads, with a count and a chevron that lists the rest under it.
 The lead is a real article with its own headline; the generated story
-label is never shown. Groups come from `GET /digest/story-groups` (the
-last 48 hours), so older articles stay ungrouped. `StoryThreads` does the
+label is never shown. Groups come from `GET /digest/story-groups`, asked
+for the last eight days in two-day windows (`since` and `until`), since
+one detection pass only reads so much text. Older articles stay ungrouped. `StoryThreads` does the
 arranging; j/k and the arrow keys skip a collapsed story's hidden rows.
 
 The three layouts (View menu, `ReaderLayout`) are arrangements, not
