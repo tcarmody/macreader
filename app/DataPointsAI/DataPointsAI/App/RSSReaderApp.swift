@@ -2,6 +2,7 @@ import SwiftUI
 import CoreSpotlight
 import UserNotifications
 import UniformTypeIdentifiers
+import DPUI
 
 @main
 struct RSSReaderApp: App {
@@ -11,6 +12,11 @@ struct RSSReaderApp: App {
     @State private var isExporting = false
     @State private var showSetupWizard = false
     @State private var hasCheckedForAPIKey = false
+
+    init() {
+        // EB Garamond and Courier Prime ship inside DPUI, not macOS.
+        BundledFont.registerAll()
+    }
 
     var body: some Scene {
         WindowGroup {

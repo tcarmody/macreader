@@ -178,6 +178,15 @@ sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
 pane. The reader's size is the font size setting, which the same
 commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
 
+## Typefaces
+
+Settings > Appearance offers an app typeface (titles, summaries) and a
+content typeface (the article's HTML). Besides the faces macOS ships,
+both lists offer EB Garamond and Courier Prime, which ship inside DPUI
+(`BundledFont`) and are registered at launch in `RSSReaderApp.init`.
+The reader is a WKWebView in another process that can't see those, so
+`HTMLContentView` adds `BundledFont.fontFaceCSS(for:)` to its styles.
+
 ## Sheets in use
 
 Edit Feed, Add to Library, Import OPML, Feature Article, Setup

@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import DPUI
 
 /// WKWebView subclass that passes scroll events to parent
 class NonScrollingWebView: WKWebView {
@@ -86,6 +87,7 @@ struct HTMLContentView: NSViewRepresentable {
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
+                \(BundledFont.fontFaceCSS(for: fontFamily))
                 \(theme.cssStyles(accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
                 body {
                     font-family: \(fontFamily);
