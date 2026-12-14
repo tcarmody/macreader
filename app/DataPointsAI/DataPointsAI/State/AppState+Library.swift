@@ -209,13 +209,15 @@ extension AppState {
 
     /// Send a library item to the Composer research workbench. Updates the local
     /// detail cache so the "In Composer" state is reflected immediately.
-    func promoteLibraryItemToComposer(itemId: Int) async throws {
+    @discardableResult
+    func promoteLibraryItemToComposer(itemId: Int) async throws -> APIClient.PromoteToComposerResponse {
         let response = try await apiClient.promoteToComposer(articleId: itemId)
         let now = ISO8601DateFormatter().string(from: Date())
         if selectedLibraryItemDetail?.id == itemId {
             selectedLibraryItemDetail?.promotedToComposer = now
         }
         composerHandoff = ComposerHandoff(response: response)
+        return response
     }
 
     func loadRelatedLinksForLibraryItem(itemId: Int) async {

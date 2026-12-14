@@ -115,6 +115,9 @@ class AppState: ObservableObject {
     // directly on a specific tab (e.g. Chat, Related, AI Summary).
     @Published var pendingDetailTab: DetailTab?
     @Published var pendingReaderCommand: ReaderCommand?
+    /// The text selected in the reader's article, "" when there is none.
+    /// Quote to Draft reads it; the Reader menu enables on it.
+    @Published var readerSelection: String = ""
 
     var activeReaderItem: ReaderItem? {
         if showLibrary { return selectedLibraryItemDetail.map(ReaderItem.init(libraryItem:)) }

@@ -37,6 +37,8 @@ extension KeyboardShortcut {
     static let extractWithSession = KeyboardShortcut("e", modifiers: [.command, .option, .shift])
     static let findRelatedArticles = KeyboardShortcut("r", modifiers: [.command, .option])
     static let sendToComposer = KeyboardShortcut("p", modifiers: [.command, .shift])
+    /// ⇧⌘' is Mail's chord for raising the quote level.
+    static let quoteToDraft = KeyboardShortcut("'", modifiers: [.command, .shift])
 }
 
 /// Manages vim-style keyboard navigation for the article list

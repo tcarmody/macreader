@@ -3,9 +3,28 @@ import WebKit
 
 /// WKWebView subclass that passes scroll events to parent
 class NonScrollingWebView: WKWebView {
+    /// The page's current selection, kept up to date by the coordinator.
+    var selectedText = ""
+    /// Set when the reader offers Quote to Draft; adds it to the context menu.
+    var onQuote: (() -> Void)?
+
     override func scrollWheel(with event: NSEvent) {
         // Pass scroll events to the next responder (parent ScrollView)
         nextResponder?.scrollWheel(with: event)
+    }
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard onQuote != nil, !selectedText.isEmpty else { return }
+        let item = NSMenuItem(title: "Quote to Draft", action: #selector(quoteSelection(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = NSImage(systemSymbolName: "text.quote", accessibilityDescription: nil)
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+    }
+
+    @objc private func quoteSelection(_ sender: Any?) {
+        onQuote?()
     }
 }
 
@@ -19,10 +38,15 @@ struct HTMLContentView: NSViewRepresentable {
     var theme: ArticleTheme = .auto
     var accessibilityContrast: Bool = false
     var reduceTransparency: Bool = false
+    /// Called with the selected text whenever the selection changes ("" for none).
+    var onSelectionChange: ((String) -> Void)? = nil
+    /// Quote to Draft, from the context menu on a selection.
+    var onQuote: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "heightHandler")
+        configuration.userContentController.add(context.coordinator, name: "selectionHandler")
 
         let webView = NonScrollingWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -34,6 +58,7 @@ struct HTMLContentView: NSViewRepresentable {
     func updateNSView(_ webView: WKWebView, context: Context) {
         let styledHTML = wrapHTMLWithStyles(html)
         context.coordinator.parent = self
+        (webView as? NonScrollingWebView)?.onQuote = onQuote
         guard context.coordinator.lastHTML != styledHTML else { return }
         context.coordinator.lastHTML = styledHTML
         webView.loadHTMLString(styledHTML, baseURL: nil)
@@ -45,6 +70,8 @@ struct HTMLContentView: NSViewRepresentable {
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "heightHandler")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "selectionHandler")
+        coordinator.reportSelection("", in: webView)
     }
 
     private func wrapHTMLWithStyles(_ content: String) -> String {
@@ -161,6 +188,15 @@ struct HTMLContentView: NSViewRepresentable {
                     resizeObserver.observe(document.body);
                 }
 
+                // Report the selection once it settles, for Quote to Draft
+                let selectionTimer;
+                document.addEventListener('selectionchange', function() {
+                    clearTimeout(selectionTimer);
+                    selectionTimer = setTimeout(function() {
+                        window.webkit.messageHandlers.selectionHandler.postMessage(String(window.getSelection()));
+                    }, 150);
+                });
+
                 // Fallback: report height periodically for first second
                 let checks = 0;
                 const interval = setInterval(function() {
@@ -183,7 +219,17 @@ struct HTMLContentView: NSViewRepresentable {
             super.init()
         }
 
+        /// Keeps the web view's copy (for its context menu) and the reader's in step.
+        func reportSelection(_ text: String, in webView: WKWebView?) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            (webView as? NonScrollingWebView)?.selectedText = trimmed
+            let report = parent.onSelectionChange
+            DispatchQueue.main.async { report?(trimmed) }
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // A new document starts with nothing selected
+            reportSelection("", in: webView)
             // Get content height after page loads with multiple attempts
             func checkHeight(attempt: Int = 0) {
                 let js = "document.body.scrollHeight"
@@ -208,6 +254,8 @@ struct HTMLContentView: NSViewRepresentable {
                 DispatchQueue.main.async {
                     self.parent.dynamicHeight = height
                 }
+            } else if message.name == "selectionHandler", let text = message.body as? String {
+                reportSelection(text, in: message.webView)
             }
         }
 

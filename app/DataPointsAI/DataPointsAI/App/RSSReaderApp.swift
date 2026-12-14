@@ -494,8 +494,10 @@ struct RSSReaderApp: App {
                     .keyboardShortcut(action.shortcut)
                     // Shown disabled rather than hidden, per MACUX.md — the
                     // reader's own task state isn't visible from here, so
-                    // availability is the only gate.
-                    .disabled(!action.isEnabled(for: appState.activeReaderItem, activity: .idle))
+                    // availability and the selection are the only gates.
+                    .disabled(!action.isEnabled(
+                        for: appState.activeReaderItem,
+                        activity: ReaderActivity(hasSelection: !appState.readerSelection.isEmpty)))
                 }
             }
 

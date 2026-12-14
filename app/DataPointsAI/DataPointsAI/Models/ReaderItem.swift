@@ -13,7 +13,7 @@ enum DetailTab: String, CaseIterable {
 }
 
 enum ReaderCommand {
-    case extract, extractAuthenticated, login, summarize, findRelated, promote, delete
+    case extract, extractAuthenticated, login, summarize, findRelated, quote, promote, delete
 }
 
 /// Presentation data shared by feed articles and privately saved documents.

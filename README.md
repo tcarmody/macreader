@@ -21,6 +21,7 @@ A modern RSS reader with AI-powered summarization, available as a native macOS a
 - **Role-Based Access** - Admin/reader tiers via an email allowlist; readers get a simplified casual UI
 - **Digest** - A daily or weekly digest of the top stories, built in the background and shown in the reader's Digest tab
 - **Newsletter Briefs** - Newsletter-ready briefs for an article at three lengths and three tones
+- **Quote to Draft** - Select a passage in an article and send it to Composer's current draft as a cited blockquote (⇧⌘')
 - **Send to Composer** - Promote an article, with its summary and briefs, to [Composer](https://github.com/tcarmody/composer), the writing workbench
 
 ### Reading Experience

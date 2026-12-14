@@ -272,7 +272,8 @@ extension AppState {
 
     /// Send an article to the Composer research workbench. Updates the local
     /// article cache so the "In Composer" state is reflected immediately.
-    func promoteArticleToComposer(articleId: Int) async throws {
+    @discardableResult
+    func promoteArticleToComposer(articleId: Int) async throws -> APIClient.PromoteToComposerResponse {
         let response = try await apiClient.promoteToComposer(articleId: articleId)
         let now = ISO8601DateFormatter().string(from: Date())
         if selectedArticleDetail?.id == articleId {
@@ -282,6 +283,38 @@ extension AppState {
             articles[index].promotedToComposer = now
         }
         composerHandoff = ComposerHandoff(response: response)
+        return response
+    }
+
+    /// Quote to Draft: sends the selected passage to Composer, which appends
+    /// it to its current draft as a blockquote cited to this article.
+    ///
+    /// The passage travels as a `composer://quote` link, not through the
+    /// backend: drafts are written only by the Composer on this Mac (its
+    /// cloud copy is read-only), and that is the app the link reaches.
+    /// The article is sent to Composer first so the draft can list it as a
+    /// source; the quote still goes, cited by its link, if that fails.
+    func quoteToDraft(item: ReaderItem, selection: String) async throws {
+        let sent: APIClient.PromoteToComposerResponse?
+        if item.origin == .library {
+            sent = try? await promoteLibraryItemToComposer(itemId: item.itemID)
+        } else {
+            sent = try? await promoteArticleToComposer(articleId: item.itemID)
+        }
+        composerHandoff = nil
+        guard let link = ComposerQuoteLink.url(
+            text: selection, articleURL: item.url, title: item.title, composerItemID: sent?.composerId
+        ) else { return }
+        // Composer takes the quote in the background; the reader keeps focus.
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        let opened = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            NSWorkspace.shared.open(link, configuration: configuration) { _, error in
+                continuation.resume(returning: error == nil)
+            }
+        }
+        guard opened else { throw ComposerQuoteLink.Failure.composerUnavailable }
+        composerHandoff = .quote
     }
 
     // MARK: - Bulk Article Actions

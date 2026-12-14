@@ -579,7 +579,7 @@ struct ComposerHandoffToast: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "paperplane.fill")
+            Image(systemName: handoff.isQuote ? "text.quote" : "paperplane.fill")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Text(handoff.message)

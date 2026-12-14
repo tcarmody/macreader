@@ -53,7 +53,7 @@ Taken chords worth knowing before adding one:
 ```
 ⇧⌘E Export OPML     ⇧⌘R Refresh      ⇧⌘S Summarize    ⌘R Mark as Read
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
-⌥⌘R Find Related    ⇧⌘P Send to Composer
+⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
 ```
 
 That file also documents the vim-style single-key navigation set
@@ -65,8 +65,8 @@ menus, and one chord gets one owner.
 
 ## Reader actions
 
-The seven reader actions (extract, extract with session, log in,
-summarize, find related, send to composer, delete) are described
+The eight reader actions (extract, extract with session, log in,
+summarize, find related, quote to draft, send to composer, delete) are described
 once in
 [Models/ReaderAction.swift](app/DataPointsAI/DataPointsAI/Models/ReaderAction.swift)
 — title, icon, section, chord, availability, enablement — and every
@@ -79,6 +79,26 @@ surface renders from that list:
 
 Adding a case to `ReaderAction.all` reaches all of them. Don't
 hand-write an action into one surface.
+
+### Quote to Draft
+
+The first step of datapoints-common's `docs/BLUESKY.md`. With text
+selected in the article, Reader > Quote to Draft (⇧⌘', also in the
+article's context menu) sends the passage to Composer, which appends it
+to its current draft as a blockquote cited to the article.
+
+- The selection comes from the article's web view (`selectionchange`,
+  reported to `AppState.readerSelection`), so the action is enabled only
+  on the Content tab with text selected. Summary and Ask text is SwiftUI
+  `Text`, whose selection the app can't read.
+- The passage travels as a `composer://quote?text=…&url=…&title=…&item=…`
+  link ([ComposerQuoteLink.swift](app/DataPointsAI/DataPointsAI/Models/ComposerQuoteLink.swift)),
+  opened without activating Composer. It does not go through the backend:
+  drafts are written only by the Composer on this Mac, and its cloud copy
+  refuses draft writes.
+- The article is sent to Composer first (the same call as Send to
+  Composer) so the draft can list it as a source. If that fails the quote
+  still goes, cited by its link.
 
 Availability vs enablement differs by surface on purpose:
 unavailable actions are **hidden** in the reader's own menus

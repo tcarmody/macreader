@@ -126,7 +126,11 @@ struct ReaderDetailView: View {
                     fontSize: fontSize.bodyFontSize, lineHeight: lineSpacing.multiplier,
                     fontFamily: appState.settings.contentTypeface.cssFontFamily, theme: theme,
                     accessibilityContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
-                    reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+                    reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+                    onSelectionChange: { text in
+                        if appState.readerSelection != text { appState.readerSelection = text }
+                    },
+                    onQuote: { perform(.quote) })
                     .frame(height: contentHeight)
             } else {
                 ContentUnavailableView {
@@ -304,7 +308,8 @@ struct ReaderDetailView: View {
 
     private var activity: ReaderActivity {
         ReaderActivity(isFetching: isFetching, isSummarizing: isSummarizing,
-                       isFindingRelated: isFindingRelated, isPromoting: isPromoting)
+                       isFindingRelated: isFindingRelated, isPromoting: isPromoting,
+                       hasSelection: activeTab == .article && !appState.readerSelection.isEmpty)
     }
 
     private func perform(_ command: ReaderCommand) {
@@ -314,6 +319,7 @@ struct ReaderDetailView: View {
         case .login: showLogin = true
         case .summarize: summarize()
         case .findRelated: activeTab = .related; findRelated()
+        case .quote: quote()
         case .promote: promote()
         case .delete: showDelete = true
         }
@@ -392,6 +398,15 @@ struct ReaderDetailView: View {
                 if item.origin == .library { try await appState.promoteLibraryItemToComposer(itemId: item.itemID) }
                 else { try await appState.promoteArticleToComposer(articleId: item.itemID) }
             } catch { operationError = error.localizedDescription }
+        }
+    }
+    private func quote() {
+        let selection = appState.readerSelection
+        guard activeTab == .article, !selection.isEmpty else { return }
+        operationError = nil
+        Task {
+            do { try await appState.quoteToDraft(item: item, selection: selection) }
+            catch { operationError = error.localizedDescription }
         }
     }
     private func copy(_ text: String) {
