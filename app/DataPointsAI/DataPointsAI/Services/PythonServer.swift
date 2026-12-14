@@ -44,10 +44,19 @@ class PythonServer: ObservableObject {
             throw ServerError.serverNotFound(backendDir.path)
         }
 
-        // Start the process from the project root, using backend.server:app
+        // Start the process from the project root, using backend.server:app.
+        // scripts/with_secrets.py pulls secrets (Google OAuth client, ...) from
+        // Railway's development environment, falls back to .env when Railway
+        // isn't reachable and logs "[secrets] ..." either way, then execs
+        // uvicorn in place, so this process is still the server.
         let process = Process()
         process.executableURL = venvPython
-        process.arguments = [
+        var launchPrefix: [String] = []
+        let secretsScript = projectPath.appendingPathComponent("scripts/with_secrets.py")
+        if FileManager.default.fileExists(atPath: secretsScript.path) {
+            launchPrefix = [secretsScript.path]
+        }
+        process.arguments = launchPrefix + [
             "-m", "uvicorn",
             "backend.server:app",
             "--host", "127.0.0.1",
@@ -55,7 +64,8 @@ class PythonServer: ObservableObject {
         ]
         process.currentDirectoryURL = projectPath  // Run from project root, not backend dir
 
-        // Set up environment with API keys from Keychain
+        // Set up environment with API keys from Keychain. These win over
+        // Railway's values, which win over .env.
         var env = ProcessInfo.processInfo.environment
         env["PYTHONUNBUFFERED"] = "1"
 

@@ -9,7 +9,7 @@ Other docs: [DOCTRINE.md](DOCTRINE.md) (architecture decisions and why), [DEPLOY
 Dependencies are managed with [uv](https://docs.astral.sh/uv/): `pyproject.toml` declares them, `uv.lock` pins them, and `.python-version` pins Python 3.14 (uv installs it if needed). Run Python commands through `uv run`, which uses `.venv` and keeps it in sync with the lockfile:
 
 - Run tests: `uv run pytest backend/tests/ -v`
-- Run server: `uv run uvicorn backend.server:app --reload --port 5005`
+- Run server: `make run` (secrets from Railway, else `.env`)
 - Install / sync deps: `uv sync`
 - Add a dependency: `uv add <package>` (updates `pyproject.toml` and `uv.lock`)
 
@@ -44,7 +44,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 ## Building & Running
 
 - Setup: `make setup` (runs `uv sync`)
-- Backend: `uv run uvicorn backend.server:app --reload --port 5005` (or `make run`)
+- Backend: `make run` (secrets from Railway's `development` environment, else `.env`; `make run-dotenv` skips Railway)
 - Backend tests: `uv run pytest backend/tests/ -v` (or `make test`)
 - Web dev server: `cd web && npm run dev` (runs on localhost:3000)
 - Swift app: `make app` (build + sign), then `make app-run`. Builds with SwiftPM, meant for the standalone Command Line Tools; since CLT 27.2 SwiftUI's macro plugin ships only with Xcode, so the tool switches to an installed Xcode when the CLT lack it (details in BUILDING.md). Built by `dpcommon-macapp`, configured in `[tool.dpcommon.macapp]` in `pyproject.toml`. See `app/DataPointsAI/BUILDING.md`.
@@ -155,7 +155,7 @@ When a bug is reported:
 
 ## Environment Variables
 
-Key variables (see `.env.example`):
+Local runs (`make run`, the Mac app) get these from Railway's `development` environment through `scripts/with_secrets.py`, falling back to `.env` with a logged warning; see DEPLOYMENT.md, "Secrets for local runs". Key variables (see `.env.example`):
 - `AUTH_API_KEY`: Shared API key for macOS app and direct API access
 - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`: LLM providers
 - `ANTHROPIC_WORKSPACE_ID`: Sent as the `anthropic-workspace-id` header on every Anthropic request. Required when the key isn't scoped to a workspace — the Console's default for new personal keys (`sk-ant-usr-…`), which otherwise get a 400 on every call. Leave unset for a single-workspace key.
