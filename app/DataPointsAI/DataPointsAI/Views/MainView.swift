@@ -29,6 +29,8 @@ struct MainView: View {
             }
             .themedSurface(.list, theme: appState.settings.articleTheme)
             .fontPane(.list)
+            // Keeps the sidebar and list widths you drag to across launches.
+            .rememberSplitLayout("DataPoints.main")
         } detail: {
             Group {
                 if appState.showLibrary {
