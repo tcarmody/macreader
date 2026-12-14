@@ -42,7 +42,6 @@ env/
 
 # SwiftPM (macOS app — build/ is already covered above)
 .build/
-Package.resolved
 
 # Xcode
 *.xcuserdata/
