@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Header for the Pinned Searches section with collapse toggle
 struct SavedSearchesHeader: View {

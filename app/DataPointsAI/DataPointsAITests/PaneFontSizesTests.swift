@@ -1,4 +1,5 @@
 import XCTest
+import DPUI
 @testable import DataPointsAI
 
 @MainActor

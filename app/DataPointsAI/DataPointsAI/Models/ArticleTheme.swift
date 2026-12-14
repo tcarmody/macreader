@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AppKit
+import DPUI
 
 /// Article reading theme options
 enum ArticleTheme: String, Codable, CaseIterable, Sendable {
@@ -12,37 +13,13 @@ enum ArticleTheme: String, Codable, CaseIterable, Sendable {
     case ocean = "ocean"
     case midnight = "midnight"
 
-    var preferredColorScheme: ColorScheme? {
-        switch self {
-        case .auto: return nil
-        case .manuscript, .forest, .ocean: return .light
-        case .noir, .ember, .midnight: return .dark
-        }
-    }
+    /// The shared palette (DPUI) this theme draws its colors from. Composer
+    /// reads the same one, so the seven themes can't drift between the apps.
+    var palette: ThemePalette { ThemePalette(rawValue: rawValue) ?? .auto }
 
-    var label: String {
-        switch self {
-        case .auto: return "Auto"
-        case .manuscript: return "Manuscript"
-        case .noir: return "Noir"
-        case .ember: return "Ember"
-        case .forest: return "Forest"
-        case .ocean: return "Ocean"
-        case .midnight: return "Midnight"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .auto: return "Follows system appearance"
-        case .manuscript: return "Warm cream with rich brown ink"
-        case .noir: return "High contrast black and white"
-        case .ember: return "Deep charcoal with warm orange accents"
-        case .forest: return "Soft sage with deep green tones"
-        case .ocean: return "Cool slate with teal highlights"
-        case .midnight: return "Deep navy with golden accents"
-        }
-    }
+    var preferredColorScheme: ColorScheme? { palette.colorScheme }
+    var label: String { palette.label }
+    var description: String { palette.description }
 
     /// CSS styles for the theme
     var cssStyles: String {
@@ -203,98 +180,13 @@ enum ArticleTheme: String, Codable, CaseIterable, Sendable {
         return styles
     }
 
-    /// SwiftUI background color for the theme
-    var backgroundColor: Color {
-        switch self {
-        case .auto:
-            return Color(NSColor.textBackgroundColor)
-        case .manuscript:
-            return Color(red: 0.973, green: 0.957, blue: 0.914)
-        case .noir:
-            return Color.black
-        case .ember:
-            return Color(red: 0.110, green: 0.098, blue: 0.090)
-        case .forest:
-            return Color(red: 0.941, green: 0.957, blue: 0.945)
-        case .ocean:
-            return Color(red: 0.957, green: 0.969, blue: 0.980)
-        case .midnight:
-            return Color(red: 0.047, green: 0.071, blue: 0.133)
-        }
-    }
-
-    /// SwiftUI text color for the theme
-    var textColor: Color {
-        switch self {
-        case .auto:
-            return Color(NSColor.textColor)
-        case .manuscript:
-            return Color(red: 0.173, green: 0.141, blue: 0.086)
-        case .noir:
-            return Color.white
-        case .ember:
-            return Color(red: 0.980, green: 0.961, blue: 0.941)
-        case .forest:
-            return Color(red: 0.102, green: 0.180, blue: 0.102)
-        case .ocean:
-            return Color(red: 0.059, green: 0.090, blue: 0.165)
-        case .midnight:
-            return Color(red: 0.886, green: 0.910, blue: 0.941)
-        }
-    }
-
-    /// SwiftUI secondary text color for the theme
-    var secondaryTextColor: Color {
-        switch self {
-        case .auto:
-            return Color(NSColor.secondaryLabelColor)
-        case .manuscript:
-            return Color(red: 0.361, green: 0.314, blue: 0.251)
-        case .noir:
-            return Color(red: 0.533, green: 0.533, blue: 0.533)
-        case .ember:
-            return Color(red: 0.659, green: 0.635, blue: 0.620)
-        case .forest:
-            return Color(red: 0.290, green: 0.373, blue: 0.290)
-        case .ocean:
-            return Color(red: 0.278, green: 0.333, blue: 0.416)
-        case .midnight:
-            return Color(red: 0.580, green: 0.639, blue: 0.722)
-        }
-    }
-
-    /// SwiftUI accent/link color for the theme
-    var accentColor: Color {
-        switch self {
-        case .auto:
-            return Color.accentColor
-        case .manuscript:
-            return Color(red: 0.545, green: 0.251, blue: 0.0)
-        case .noir:
-            return Color.white
-        case .ember:
-            return Color(red: 0.976, green: 0.451, blue: 0.086)
-        case .forest:
-            return Color(red: 0.176, green: 0.416, blue: 0.310)
-        case .ocean:
-            return Color(red: 0.031, green: 0.569, blue: 0.698)
-        case .midnight:
-            return Color(red: 0.984, green: 0.749, blue: 0.141)
-        }
-    }
-
+    /// SwiftUI colors for the theme, from the shared palette. The CSS above
+    /// carries the same values for the web view.
+    var backgroundColor: Color { palette.backgroundColor }
+    var textColor: Color { palette.textColor }
+    var secondaryTextColor: Color { palette.secondaryTextColor }
+    var accentColor: Color { palette.accentColor }
     /// Subtly distinct from `backgroundColor`, for bars around the reading
     /// surface (the section picker, the status bar) so they read as chrome.
-    /// Same values as Composer's `AppTheme.chromeBackground`.
-    var chromeBackground: Color {
-        switch self {
-        case .auto: return Color(NSColor.controlBackgroundColor)
-        case .manuscript: return Color(red: 0.937, green: 0.918, blue: 0.871)
-        case .noir: return Color(red: 0.094, green: 0.094, blue: 0.094)
-        case .ember: return Color(red: 0.149, green: 0.133, blue: 0.122)
-        case .forest: return Color(red: 0.902, green: 0.925, blue: 0.910)
-        case .ocean: return Color(red: 0.918, green: 0.937, blue: 0.957)
-        case .midnight: return Color(red: 0.071, green: 0.098, blue: 0.169)
-        }
-    }
+    var chromeBackground: Color { palette.chromeBackground }
 }

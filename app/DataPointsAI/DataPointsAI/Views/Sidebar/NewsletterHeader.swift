@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Header for the Newsletters section with collapse toggle
 struct NewsletterHeader: View {

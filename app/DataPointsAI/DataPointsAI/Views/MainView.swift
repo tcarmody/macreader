@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Main three-pane layout
 struct MainView: View {

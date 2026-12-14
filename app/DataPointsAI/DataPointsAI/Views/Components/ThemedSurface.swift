@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Where a themed surface sits, so the theme can paint it the way Composer
 /// does (datapoints-common docs/UI-LANGUAGE.md, D6): the reader was always

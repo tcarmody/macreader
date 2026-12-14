@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Left sidebar: feeds and filters with multi-select support
 struct FeedListView: View {

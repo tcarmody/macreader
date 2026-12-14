@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Server status indicator shown at the bottom of the sidebar
 struct ServerStatusIndicator: View {

@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Row for a newsletter feed with mail icon
 struct NewsletterFeedRow: View {

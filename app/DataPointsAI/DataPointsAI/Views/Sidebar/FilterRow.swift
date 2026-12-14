@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Row for filter options
 struct FilterRow: View {

@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Header for the Topics section with collapse toggle
 struct TopicsHeader: View {

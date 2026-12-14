@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Row for a feed with selection indicator and favicon
 struct FeedRow: View {

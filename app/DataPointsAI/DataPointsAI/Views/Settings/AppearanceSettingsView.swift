@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Appearance settings tab
 struct AppearanceSettingsView: View {

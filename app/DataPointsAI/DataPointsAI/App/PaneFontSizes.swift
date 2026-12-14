@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DPUI
 
 // Per-pane text size, the same model as Composer (datapoints-common
 // docs/UI-LANGUAGE.md, D3). The sidebar and the list each keep their own
@@ -39,28 +40,8 @@ enum FontPane: String, CaseIterable, Identifiable, Sendable {
     var isScaled: Bool { self != .reader }
 }
 
-/// The scale steps offered, like a browser's zoom levels.
-enum FontScaleSteps {
-    static let all: [Double] = [0.75, 0.85, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0, 2.5]
-    static let actual: Double = 1.0
-
-    static var smallest: Double { all.first! }
-    static var largest: Double { all.last! }
-
-    static func larger(than scale: Double) -> Double? {
-        all.first { $0 > scale + 0.001 }
-    }
-
-    static func smaller(than scale: Double) -> Double? {
-        all.last { $0 < scale - 0.001 }
-    }
-
-    /// The nearest step, so a stray stored value can't wedge the menu.
-    static func clamp(_ scale: Double) -> Double {
-        guard scale.isFinite else { return actual }
-        return all.min { abs($0 - scale) < abs($1 - scale) }!
-    }
-}
+// FontScaleSteps, `\.paneFontScale` and `Font.TextStyle.macPointSize` come
+// from DPUI (datapoints-common), so both apps step and size text alike.
 
 /// Stores the sidebar and list scales in user defaults and tracks which pane
 /// the menu commands act on.
@@ -123,18 +104,6 @@ final class PaneFontSizes: ObservableObject {
 
 // MARK: - Environment
 
-private struct PaneFontScaleKey: EnvironmentKey {
-    static let defaultValue: CGFloat = 1
-}
-
-extension EnvironmentValues {
-    /// The text scale of the pane this view sits in. 1 outside any pane.
-    var paneFontScale: CGFloat {
-        get { self[PaneFontScaleKey.self] }
-        set { self[PaneFontScaleKey.self] = newValue }
-    }
-}
-
 private struct FontPaneFocusKey: FocusedValueKey { typealias Value = FontPane }
 
 extension FocusedValues {
@@ -187,26 +156,6 @@ private struct FocusedFontPaneTracker: ViewModifier {
 }
 
 // MARK: - Scaled fonts
-
-extension Font.TextStyle {
-    /// The point size macOS gives each text style.
-    var macPointSize: CGFloat {
-        switch self {
-        case .largeTitle: return 26
-        case .title: return 22
-        case .title2: return 17
-        case .title3: return 15
-        case .headline: return 13
-        case .subheadline: return 11
-        case .body: return 13
-        case .callout: return 12
-        case .footnote: return 10
-        case .caption: return 10
-        case .caption2: return 10
-        @unknown default: return 13
-        }
-    }
-}
 
 extension View {
     /// A text style scaled to the enclosing pane's text size.

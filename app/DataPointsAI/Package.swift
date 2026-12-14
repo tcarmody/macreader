@@ -16,9 +16,15 @@ import PackageDescription
 let package = Package(
     name: "DataPointsAI",
     platforms: [.macOS("15.7")],
+    dependencies: [
+        // DPUI: the UI tokens shared with Composer (spacing, status tones,
+        // list density, theme palettes, text scale steps).
+        .package(url: "https://github.com/tcarmody/datapoints-common", branch: "claude/project-thread-nap8j0"),
+    ],
     targets: [
         .executableTarget(
             name: "DataPointsAI",
+            dependencies: [.product(name: "DPUI", package: "datapoints-common")],
             path: "DataPointsAI",
             // Compiling an asset catalog needs actool, which ships only inside
             // Xcode. dpcommon-macapp renders AppIcon to an .icns with iconutil
@@ -38,7 +44,7 @@ let package = Package(
         ),
         .testTarget(
             name: "DataPointsAITests",
-            dependencies: ["DataPointsAI"],
+            dependencies: ["DataPointsAI", .product(name: "DPUI", package: "datapoints-common")],
             path: "DataPointsAITests"
         )
     ]
