@@ -51,6 +51,10 @@ class AppState: ObservableObject {
     @Published var savedSearches: [SavedSearch] = []
     @Published var isLoading: Bool = false
     @Published var error: String?
+
+    /// Set after an article or Library item is sent to Composer; MainView shows
+    /// a confirmation with an "Open in Composer" action, then clears it.
+    @Published var composerHandoff: ComposerHandoff?
     @Published var settings: AppSettings = .default
 
     // Server state

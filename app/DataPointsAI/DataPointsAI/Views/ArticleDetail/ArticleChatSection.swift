@@ -394,7 +394,7 @@ struct ArticleChatSection: View {
         var body: some View {
             ArticleChatSection(
                 articleId: 1,
-                headerLabel: "Chat About This Article",
+                headerLabel: "Ask About This Article",
                 fontSize: .medium,
                 lineSpacing: .normal,
                 appTypeface: .system,

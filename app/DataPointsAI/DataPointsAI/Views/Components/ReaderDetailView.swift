@@ -31,13 +31,13 @@ struct ReaderDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("Reader section", selection: $activeTab) {
-                ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.rawValue).tag(tab) }
+                ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .accessibilityLabel("Reader sections")
-            .accessibilityHint("Choose Article, Summary, Related, or Chat")
+            .accessibilityHint("Choose Content, Summary, Related, or Ask")
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -74,7 +74,7 @@ struct ReaderDetailView: View {
             ReaderPositionStore.shared.save(itemID: item.id, contentLength: contentLength,
                                             tab: newTab, offsets: scrollOffsets)
             scrollState.restoreOffset(scrollOffsets[newTab] ?? 0)
-            announce("Showing \(newTab.rawValue)")
+            announce("Showing \(newTab.title)")
         }
         .onChange(of: contentHeight) { _, _ in
             if activeTab == .article { scrollState.finishRestoringOffset() }
@@ -152,7 +152,7 @@ struct ReaderDetailView: View {
                 onFindRelated: findRelated)
         case .chat:
             if item.summaryFull != nil {
-                ArticleChatSection(articleId: item.itemID, headerLabel: "Chat", fontSize: fontSize,
+                ArticleChatSection(articleId: item.itemID, headerLabel: "Ask", fontSize: fontSize,
                     lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface,
                     isExpanded: .constant(true), hasChat: $hasChat)
             } else {

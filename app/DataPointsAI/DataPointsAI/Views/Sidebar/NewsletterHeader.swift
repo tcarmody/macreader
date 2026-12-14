@@ -16,7 +16,7 @@ struct NewsletterHeader: View {
                     .frame(width: 12)
 
                 Image(systemName: "envelope.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.secondary)
 
                 Text("Newsletters")
                     .font(.headline)

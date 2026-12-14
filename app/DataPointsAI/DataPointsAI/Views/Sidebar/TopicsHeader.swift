@@ -14,7 +14,7 @@ struct TopicsHeader: View {
                     .frame(width: 12)
 
                 Image(systemName: "tag.fill")
-                    .foregroundStyle(.purple)
+                    .foregroundStyle(.secondary)
 
                 Text("Topics")
                     .font(.headline)

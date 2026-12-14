@@ -489,7 +489,7 @@ struct RSSReaderApp: App {
             CommandMenu("Reader") {
                 Menu("Section") {
                     ForEach(DetailTab.allCases, id: \.self) { tab in
-                        Button(tab.rawValue) { appState.pendingDetailTab = tab }
+                        Button(tab.title) { appState.pendingDetailTab = tab }
                     }
                 }.disabled(appState.activeReaderItem == nil)
 

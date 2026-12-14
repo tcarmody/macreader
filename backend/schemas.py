@@ -82,6 +82,9 @@ class ArticleResponse(BaseModel):
     featured_at: str | None = None
     featured_note: str | None = None
 
+    # When the article was sent to Composer; rows show a marker once it has been
+    promoted_to_composer: str | None = None
+
     @classmethod
     def from_db(cls, article: DBArticle) -> "ArticleResponse":
         # Parse related_links JSON string to get count
@@ -114,6 +117,7 @@ class ArticleResponse(BaseModel):
             is_featured=getattr(article, 'is_featured', False),
             featured_at=serialize_datetime(getattr(article, 'featured_at', None)),
             featured_note=getattr(article, 'featured_note', None),
+            promoted_to_composer=serialize_datetime(getattr(article, 'promoted_to_composer', None)),
         )
 
 

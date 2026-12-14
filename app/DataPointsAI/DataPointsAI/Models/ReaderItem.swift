@@ -5,6 +5,11 @@ enum DetailTab: String, CaseIterable {
     case ai = "Summary"
     case related = "Related"
     case chat = "Chat"
+
+    /// What the UI calls the tab. The raw value is persisted (reader
+    /// positions), so it stays "Chat" while the label follows the shared
+    /// vocabulary, where every conversation is "Ask".
+    var title: String { self == .chat ? "Ask" : rawValue }
 }
 
 enum ReaderCommand {

@@ -273,11 +273,15 @@ extension AppState {
     /// Send an article to the Composer research workbench. Updates the local
     /// article cache so the "In Composer" state is reflected immediately.
     func promoteArticleToComposer(articleId: Int) async throws {
-        _ = try await apiClient.promoteToComposer(articleId: articleId)
+        let response = try await apiClient.promoteToComposer(articleId: articleId)
         let now = ISO8601DateFormatter().string(from: Date())
         if selectedArticleDetail?.id == articleId {
             selectedArticleDetail?.promotedToComposer = now
         }
+        if let index = articles.firstIndex(where: { $0.id == articleId }) {
+            articles[index].promotedToComposer = now
+        }
+        composerHandoff = ComposerHandoff(response: response)
     }
 
     // MARK: - Bulk Article Actions

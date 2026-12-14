@@ -12,7 +12,8 @@ struct ArticleRow: View {
                   time: article.timeAgo, preview: article.summaryPreview,
                   isRead: article.isRead, isBookmarked: article.isBookmarked,
                   isFeatured: article.isFeatured, hasSummary: article.summaryShort != nil,
-                  hasRelated: (article.relatedLinkCount ?? 0) > 0, hasChat: article.hasChat == true)
+                  hasRelated: (article.relatedLinkCount ?? 0) > 0, hasChat: article.hasChat == true,
+                  isInComposer: article.promotedToComposer != nil)
             .contextMenu { articleContextMenu }
     }
 
@@ -135,7 +136,7 @@ struct ArticleRow: View {
                     await appState.openArticle(article, tab: .chat)
                 }
             } label: {
-                Label("Chat with Article", systemImage: "bubble.left.and.bubble.right")
+                Label("Ask About Article", systemImage: "bubble.left.and.bubble.right")
             }
 
             Button {

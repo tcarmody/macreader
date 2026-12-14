@@ -114,8 +114,19 @@ struct MainView: View {
             // Show pending key indicator for multi-key sequences
             if keyboardManager.pendingKey != nil {
                 PendingKeyIndicator(pendingKey: keyboardManager.pendingKey)
+            } else if let handoff = appState.composerHandoff {
+                ComposerHandoffToast(handoff: handoff) { appState.composerHandoff = nil }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: handoff.id) {
+                        AccessibilityNotification.Announcement(handoff.message).post()
+                        try? await Task.sleep(for: .seconds(6))
+                        if appState.composerHandoff?.id == handoff.id {
+                            appState.composerHandoff = nil
+                        }
+                    }
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: appState.composerHandoff)
         .onAppear {
             setupKeyboardMonitor()
         }
@@ -523,26 +534,16 @@ struct OfflineBanner: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "wifi.slash")
-                .font(.caption)
-
-            Text("You're offline. Reading cached articles.")
-                .font(.caption)
-
-            Spacer()
-
+        StatusBanner(tone: .caution, systemImage: "wifi.slash",
+                     message: "You're offline. Reading cached articles.") {
             if let connectionType = appState.networkMonitor.connectionType.rawValue as String?,
                connectionType != "Unknown" {
                 Text("Last: \(connectionType)")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.orange.opacity(0.9))
-        .foregroundStyle(.white)
+        .accessibilityLabel("Offline")
     }
 }
 
@@ -550,21 +551,49 @@ struct OfflineBanner: View {
 /// during a redeploy. Nothing to do: the app retries on its own.
 struct ReconnectingBanner: View {
     var body: some View {
-        HStack(spacing: 8) {
+        StatusBanner(tone: .neutral, systemImage: nil,
+                     message: "The DataPoints server is restarting. Retrying automatically…") {
             ProgressView()
                 .controlSize(.small)
-                .tint(.white)
-
-            Text("The DataPoints server is restarting. Retrying automatically…")
-                .font(.caption)
-
-            Spacer()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.blue.opacity(0.9))
-        .foregroundStyle(.white)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Reconnecting to the server")
+    }
+}
+
+/// Confirms a send to Composer and offers to open the item there. Dismisses
+/// itself after a few seconds; the row's paperplane glyph keeps the record.
+struct ComposerHandoffToast: View {
+    let handoff: ComposerHandoff
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "paperplane.fill")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(handoff.message)
+                .font(.callout)
+            if let url = handoff.url {
+                Button("Open in Composer") {
+                    NSWorkspace.shared.open(url)
+                    onDismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.borderless)
+            .helpLabel("Dismiss")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        .padding(.bottom, 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(handoff.message)
     }
 }
 
