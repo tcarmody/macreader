@@ -15,23 +15,31 @@ struct MainView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             FeedListView()
+                .fontPane(.sidebar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 320)
         } content: {
-            if appState.showLibrary {
-                LibraryView()
-            } else {
-                // ArticleListView handles both RSS feeds and newsletter feeds
-                ArticleListView()
+            Group {
+                if appState.showLibrary {
+                    LibraryView()
+                } else {
+                    // ArticleListView handles both RSS feeds and newsletter feeds
+                    ArticleListView()
+                }
             }
+            .themedSurface(.list, theme: appState.settings.articleTheme)
+            .fontPane(.list)
         } detail: {
-            if appState.showLibrary {
-                // Library items use their own detail view
-                LibraryItemDetailView(scrollState: articleScrollState)
-            } else {
-                // Both RSS feeds and newsletters use ArticleDetailView
-                // (newsletters are now stored as regular articles in feeds)
-                ArticleDetailView(scrollState: articleScrollState)
+            Group {
+                if appState.showLibrary {
+                    // Library items use their own detail view
+                    LibraryItemDetailView(scrollState: articleScrollState)
+                } else {
+                    // Both RSS feeds and newsletters use ArticleDetailView
+                    // (newsletters are now stored as regular articles in feeds)
+                    ArticleDetailView(scrollState: articleScrollState)
+                }
             }
+            .fontPane(.reader)
         }
         .navigationSplitViewStyle(.balanced)
         .searchable(text: $appState.searchQuery, prompt: appState.searchScope == .library ? "Search Library" : "Search Articles")

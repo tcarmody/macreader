@@ -16,14 +16,14 @@ struct FilterRow: View {
                 if let count = count, count > 0 {
                     if usesUnreadBadge {
                         Text("\(count)")
-                            .font(.caption)
+                            .paneFont(.caption)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color.accentColor, in: Capsule())
                     } else {
                         Text("\(count)")
-                            .font(.caption)
+                            .paneFont(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)

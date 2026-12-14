@@ -14,7 +14,7 @@ struct FeedRow: View {
                 // Health status indicator (only show if not healthy)
                 if feed.healthStatus != .healthy {
                     Image(systemName: feed.healthStatus.iconName)
-                        .font(.caption2)
+                        .paneFont(.caption2)
                         .foregroundStyle(healthStatusColor)
                         .helpLabel(feed.healthStatus.description)
                 }
@@ -23,7 +23,7 @@ struct FeedRow: View {
 
                 if feed.unreadCount > 0 {
                     Text("\(feed.unreadCount)")
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

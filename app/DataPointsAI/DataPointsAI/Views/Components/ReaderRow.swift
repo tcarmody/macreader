@@ -45,7 +45,7 @@ struct ReaderRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(highlightedTitle)
-                    .font(.headline)
+                    .paneFont(.headline)
                     .fontWeight(isRead ? .regular : .semibold)
                     .foregroundStyle(isRead ? .secondary : .primary)
                     .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
@@ -62,11 +62,11 @@ struct ReaderRow: View {
                     if hasChat { Image(systemName: "bubble.left").help("Has an Ask conversation") }
                     if isInComposer { Image(systemName: "paperplane").help("In Composer") }
                 }
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.secondary)
                 if appState.settings.listDensity.showSummaryPreview, let preview, !preview.isEmpty {
                     Text(preview.smartQuotes)
-                        .font(.subheadline)
+                        .paneFont(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(appState.settings.listDensity == .spacious ? 3 : 2)
                 }
@@ -92,10 +92,10 @@ struct ReaderRow: View {
         }
         .popover(isPresented: $isPreviewPresented, arrowEdge: .leading) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.headline).lineLimit(3)
+                Text(title).paneFont(.headline).lineLimit(3)
                 Text(preview ?? "").font(.body).foregroundStyle(.secondary)
                 Text("Select the item to open the full reader.")
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .paneFont(.caption).foregroundStyle(.tertiary)
             }
             .padding(14)
             .frame(width: 320, alignment: .leading)

@@ -11,7 +11,7 @@ struct NewsletterHeader: View {
         Button(action: onToggle) {
             HStack(spacing: 6) {
                 Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .frame(width: 12)
 
@@ -19,14 +19,14 @@ struct NewsletterHeader: View {
                     .foregroundStyle(.secondary)
 
                 Text("Newsletters")
-                    .font(.headline)
+                    .paneFont(.headline)
                     .foregroundStyle(.primary)
 
                 Spacer(minLength: 4)
 
                 if unreadCount > 0 {
                     Text("\(unreadCount)")
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

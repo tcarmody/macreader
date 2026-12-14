@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 @main
 struct RSSReaderApp: App {
     @StateObject private var appState = AppState()
+    @StateObject private var fontSizes = PaneFontSizes()
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var isExporting = false
     @State private var showSetupWizard = false
@@ -14,7 +15,9 @@ struct RSSReaderApp: App {
     var body: some Scene {
         WindowGroup {
             MainView()
+                .trackFocusedFontPane()
                 .environmentObject(appState)
+                .environmentObject(fontSizes)
                 .frame(minWidth: 900, minHeight: 600)
                 .onAppear {
                     Task {
@@ -212,22 +215,7 @@ struct RSSReaderApp: App {
 
                 Divider()
 
-                Button("Increase Font Size") {
-                    appState.increaseFontSize()
-                }
-                .keyboardShortcut("+", modifiers: .command)
-                .disabled(!(appState.readerModeEnabled ? appState.settings.readerModeFontSize : appState.settings.articleFontSize).canIncrease)
-
-                Button("Decrease Font Size") {
-                    appState.decreaseFontSize()
-                }
-                .keyboardShortcut("-", modifiers: .command)
-                .disabled(!(appState.readerModeEnabled ? appState.settings.readerModeFontSize : appState.settings.articleFontSize).canDecrease)
-
-                Button("Reset Font Size") {
-                    appState.resetFontSize()
-                }
-                .keyboardShortcut("0", modifiers: .command)
+                textSizeCommands
             }
 
             // Edit menu - Selection commands
@@ -604,6 +592,59 @@ struct RSSReaderApp: App {
     }
 
     // MARK: - OPML Export
+
+    /// Text size, per pane (datapoints-common docs/UI-LANGUAGE.md, D3). The
+    /// shortcuts act on the pane last focused or clicked; the submenu reaches
+    /// every pane directly. The reader's size is its font size setting.
+    @ViewBuilder
+    private var textSizeCommands: some View {
+        let pane = fontSizes.activePane
+        Section("Text Size: \(pane.label)") {
+            Button("Bigger") { increaseTextSize(pane) }
+                .keyboardShortcut("=", modifiers: .command)
+                .disabled(!canIncreaseTextSize(pane))
+            Button("Smaller") { decreaseTextSize(pane) }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!canDecreaseTextSize(pane))
+            Button("Actual Size") { resetTextSize(pane) }
+                .keyboardShortcut("0", modifiers: .command)
+        }
+        Menu("Text Size by Pane") {
+            ForEach(FontPane.allCases) { p in
+                Menu(p.isScaled ? "\(p.label) (\(Int((fontSizes.scale(for: p) * 100).rounded()))%)" : p.label) {
+                    Button("Bigger") { increaseTextSize(p) }
+                        .disabled(!canIncreaseTextSize(p))
+                    Button("Smaller") { decreaseTextSize(p) }
+                        .disabled(!canDecreaseTextSize(p))
+                    Button("Actual Size") { resetTextSize(p) }
+                }
+            }
+        }
+    }
+
+    private var readerFontSize: ArticleFontSize {
+        appState.readerModeEnabled ? appState.settings.readerModeFontSize : appState.settings.articleFontSize
+    }
+
+    private func canIncreaseTextSize(_ pane: FontPane) -> Bool {
+        pane.isScaled ? fontSizes.canIncrease(pane) : readerFontSize.canIncrease
+    }
+
+    private func canDecreaseTextSize(_ pane: FontPane) -> Bool {
+        pane.isScaled ? fontSizes.canDecrease(pane) : readerFontSize.canDecrease
+    }
+
+    private func increaseTextSize(_ pane: FontPane) {
+        if pane.isScaled { fontSizes.increase(pane) } else { appState.increaseFontSize() }
+    }
+
+    private func decreaseTextSize(_ pane: FontPane) {
+        if pane.isScaled { fontSizes.decrease(pane) } else { appState.decreaseFontSize() }
+    }
+
+    private func resetTextSize(_ pane: FontPane) {
+        if pane.isScaled { fontSizes.reset(pane) } else { appState.resetFontSize() }
+    }
 
     private func exportOPML() {
         Task {

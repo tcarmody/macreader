@@ -19,7 +19,7 @@ struct ServerStatusIndicator: View {
                     .frame(width: 8, height: 8)
 
                 Text(appState.serverStatus.statusText)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
@@ -36,7 +36,7 @@ struct ServerStatusIndicator: View {
                         }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.caption)
+                            .paneFont(.caption)
                     }
                     .buttonStyle(.plain)
                     .helpLabel("Retry connection")
@@ -79,7 +79,7 @@ struct ServerStatusIndicator: View {
             if appState.isSyncing {
                 // Animated sync icon
                 Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.blue)
                     .rotationEffect(.degrees(syncRotation))
                     .onAppear {
@@ -92,16 +92,16 @@ struct ServerStatusIndicator: View {
                     }
 
                 Text("Syncing feeds...")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.blue)
             } else if let lastRefresh = appState.lastRefreshTime {
                 // Last refresh time
                 Image(systemName: "arrow.clockwise")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.tertiary)
 
                 Text(lastRefreshText(for: lastRefresh))
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.tertiary)
 
                 // New articles badge

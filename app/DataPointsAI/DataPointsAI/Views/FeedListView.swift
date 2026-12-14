@@ -63,7 +63,7 @@ struct FeedListView: View {
                                     HStack {
                                         Image(systemName: "pin.fill")
                                             .foregroundStyle(.secondary)
-                                            .font(.caption)
+                                            .paneFont(.caption)
                                         Text(saved.name)
                                             .lineLimit(1)
                                         Spacer()
@@ -76,7 +76,7 @@ struct FeedListView: View {
                                     Task { await appState.deleteSavedSearch(id: saved.id) }
                                 } label: {
                                     Image(systemName: "xmark")
-                                        .font(.caption2)
+                                        .paneFont(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
@@ -123,12 +123,12 @@ struct FeedListView: View {
                                 HStack {
                                     Image(systemName: "tag.fill")
                                         .foregroundStyle(.secondary)
-                                        .font(.caption)
+                                        .paneFont(.caption)
                                     Text(topic.label)
                                         .lineLimit(1)
                                     Spacer()
                                     Text("\(topic.count)")
-                                        .font(.caption2)
+                                        .paneFont(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
                             }

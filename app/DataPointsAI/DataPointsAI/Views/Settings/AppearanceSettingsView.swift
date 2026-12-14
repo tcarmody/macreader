@@ -39,7 +39,7 @@ struct AppearanceSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
-                Text("Article Theme")
+                Text("Theme")
             }
 
             Section {

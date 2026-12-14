@@ -36,6 +36,8 @@ struct ReaderDetailView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .themedSurface(.chrome, theme: theme)
             .accessibilityLabel("Reader sections")
             .accessibilityHint("Choose Content, Summary, Related, or Ask")
             ScrollViewReader { proxy in
@@ -218,7 +220,8 @@ struct ReaderDetailView: View {
             Text(item.isRead ? "Read" : "Unread")
         }
         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        .padding(.horizontal, 12).padding(.vertical, 6).background(.bar)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .themedSurface(.chrome, theme: theme)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(statusAccessibilityLabel)
     }
