@@ -20,13 +20,17 @@ extension AppState {
         if isOn { await loadStoryThreads() }
     }
 
-    /// Fetches the last two days' story groups, when Group by Story is on.
-    /// A failure leaves the list ungrouped and says why.
+    /// Fetches the last week's story groups, two days at a time, when Group
+    /// by Story is on. A failure leaves the list ungrouped and says why.
     func loadStoryThreads() async {
         guard groupByStory else { return }
         do {
-            let groups = try await apiClient.getStoryGroups()
-            storyThreads = StoryThreads(stories: groups.map { $0.members.map(\.id) })
+            var stories: [[Int]] = []
+            for window in StoryThreads.windows(endingAt: Date()) {
+                let groups = try await apiClient.getStoryGroups(since: window.since, until: window.until)
+                stories += groups.map { $0.members.map(\.id) }
+            }
+            storyThreads = StoryThreads(stories: stories)
             expandedStories = []
         } catch {
             storyThreads = StoryThreads()

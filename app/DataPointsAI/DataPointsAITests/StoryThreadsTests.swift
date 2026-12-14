@@ -45,3 +45,16 @@ final class StoryThreadsTests: XCTestCase {
         XCTAssertTrue(result.roles.isEmpty)
     }
 }
+
+@MainActor
+final class StoryWindowTests: XCTestCase {
+    func testAWeekInTwoDayWindowsNewestFirst() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let windows = StoryThreads.windows(endingAt: now)
+        XCTAssertEqual(windows.count, 4)
+        XCTAssertEqual(windows[0].until, now)
+        XCTAssertEqual(windows[0].since, now.addingTimeInterval(-2 * 86_400))
+        XCTAssertEqual(windows[1].until, windows[0].since)
+        XCTAssertEqual(windows[3].since, now.addingTimeInterval(-8 * 86_400))
+    }
+}

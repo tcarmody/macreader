@@ -98,9 +98,13 @@ final class APIClient {
         return try await get(path: "/articles/\(id)")
     }
 
-    /// Same-event article groups from the last 48 hours.
-    func getStoryGroups() async throws -> [StoryGroupResponse] {
-        try await get(path: "/digest/story-groups")
+    /// Same-event article groups published between `since` and `until`.
+    func getStoryGroups(since: Date, until: Date) async throws -> [StoryGroupResponse] {
+        let format = ISO8601DateFormatter()
+        return try await get(path: "/digest/story-groups", queryItems: [
+            URLQueryItem(name: "since", value: format.string(from: since)),
+            URLQueryItem(name: "until", value: format.string(from: until)),
+        ])
     }
 
     func getGroupedArticles(

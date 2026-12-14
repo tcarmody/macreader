@@ -428,3 +428,31 @@ def test_cache_keys_differ_by_article_set():
     articles_a = [make_article(1), make_article(2)]
     articles_b = [make_article(1), make_article(3)]
     assert StoryGroupService._cache_key(articles_a, 48) != StoryGroupService._cache_key(articles_b, 48)
+
+
+@pytest.mark.asyncio
+async def test_until_bounds_the_window(test_db):
+    """`until` leaves later articles out, so DataPoints can ask for a week
+    in two-day windows that each fit the detection prompt."""
+    provider = MockProvider()
+    provider.queue_response(json.dumps({
+        "groups": [{"label": "Old story", "article_ids": [1, 2]}]
+    }))
+    feed_id = test_db.add_feed(url="https://example.com/feed.xml", name="Test Feed")
+    for n, day in [(1, 20), (2, 20), (3, 25)]:
+        test_db.add_article(
+            feed_id=feed_id,
+            url=f"https://example.com/{n}",
+            title=f"Story {n}",
+            content="Text.",
+            published_at=datetime(2026, 3, day),
+            word_count=500,
+        )
+
+    service = StoryGroupService(db=test_db, provider=provider)
+    await service.get_or_detect_for_window(since=datetime(2026, 3, 19), until=datetime(2026, 3, 21))
+
+    assert len(provider.calls) == 1
+    prompt = str(provider.calls[0])
+    assert "Story 1" in prompt and "Story 2" in prompt
+    assert "Story 3" not in prompt

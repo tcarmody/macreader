@@ -159,6 +159,7 @@ async def get_story_groups(
     user_id: Annotated[int, Depends(get_current_user)],
     viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
     since: str | None = Query(default=None, description="ISO8601 start time (default: 48h ago)"),
+    until: str | None = Query(default=None, description="ISO8601 end time, exclusive (default: now)"),
     feed_ids: str | None = Query(default=None, description="Comma-separated feed IDs to filter"),
     min_size: int = Query(default=2, ge=2, le=20),
     refresh: bool = Query(default=False),
@@ -185,6 +186,16 @@ async def get_story_groups(
     else:
         period_start = datetime.now() - timedelta(hours=48)
 
+    period_end: datetime | None = None
+    if until:
+        try:
+            period_end = datetime.fromisoformat(until.replace("Z", "+00:00"))
+            if period_end.tzinfo is not None:
+                from datetime import timezone
+                period_end = period_end.astimezone(timezone.utc).replace(tzinfo=None)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Invalid 'until' datetime format")
+
     # Parse feed_ids
     parsed_feed_ids: list[int] | None = None
     if feed_ids:
@@ -199,6 +210,7 @@ async def get_story_groups(
         min_size=min_size,
         force_refresh=refresh,
         admin=viewer_admin,
+        until=period_end,
     )
 
     # Enrich with article details
