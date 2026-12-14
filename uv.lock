@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [[package]]
@@ -538,7 +538,7 @@ requires-dist = [
     { name = "authlib", specifier = ">=1.4.0" },
     { name = "beautifulsoup4", specifier = ">=4.14.0" },
     { name = "brotli", specifier = ">=1.1.0" },
-    { name = "dpcommon", extras = ["openai", "google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" },
+    { name = "dpcommon", extras = ["openai", "google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" },
     { name = "exa-py", specifier = ">=1.1.0" },
     { name = "fastapi", specifier = ">=0.127.0" },
     { name = "feedparser", specifier = ">=6.0.12" },
@@ -611,13 +611,13 @@ wheels = [
 
 [[package]]
 name = "dpcommon"
-version = "0.4.0"
-source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" }
+version = "0.4.1"
+source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" }
 dependencies = [
     { name = "anthropic" },
     { name = "pydantic" },
 ]
-sdist = { hash = "sha256:db71db714fbe40b3aef7363ca45baedad3777d56d97f3776c6b65964d8cfd7b1" }
+sdist = { hash = "sha256:7cf8d76830b26354d7e7608158e2b8dc71a684f965337121b8478418768ed353" }
 
 [package.optional-dependencies]
 google = [
