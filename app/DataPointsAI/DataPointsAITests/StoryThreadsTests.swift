@@ -1,6 +1,7 @@
 import XCTest
 @testable import DataPointsAI
 
+@MainActor
 final class StoryThreadsTests: XCTestCase {
     private let threads = StoryThreads(stories: [[1, 2, 3], [4, 5], [6]])
 
