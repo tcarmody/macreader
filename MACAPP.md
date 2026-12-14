@@ -96,6 +96,11 @@ to its current draft as a blockquote cited to the article.
   opened without activating Composer. It does not go through the backend:
   drafts are written only by the Composer on this Mac, and its cloud copy
   refuses draft writes.
+- Dragging the selection out of the article does the same without the
+  command: the page's `dragstart` handler puts a cited Markdown blockquote
+  on the pasteboard (`> lines`, then `— [outlet](link)`), which Composer's
+  editor inserts as a formatted quote. Any other app gets the Markdown.
+  A dragged quote is not recorded in the draft's Sources; the command is.
 - The article is sent to Composer first (the same call as Send to
   Composer) so the draft can list it as a source. If that fails the quote
   still goes, cited by its link.

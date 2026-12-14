@@ -130,7 +130,8 @@ struct ReaderDetailView: View {
                     onSelectionChange: { text in
                         if appState.readerSelection != text { appState.readerSelection = text }
                     },
-                    onQuote: { perform(.quote) })
+                    onQuote: { perform(.quote) },
+                    quoteSource: ComposerQuoteLink.Source(title: item.title, url: item.url))
                     .frame(height: contentHeight)
             } else {
                 ContentUnavailableView {

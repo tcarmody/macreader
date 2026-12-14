@@ -42,6 +42,10 @@ struct HTMLContentView: NSViewRepresentable {
     var onSelectionChange: ((String) -> Void)? = nil
     /// Quote to Draft, from the context menu on a selection.
     var onQuote: (() -> Void)? = nil
+    /// The article being read. With it, a selection dragged out of the page
+    /// carries a cited Markdown blockquote, which Composer's draft takes as a
+    /// formatted quote.
+    var quoteSource: ComposerQuoteLink.Source? = nil
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -187,6 +191,20 @@ struct HTMLContentView: NSViewRepresentable {
                     const resizeObserver = new ResizeObserver(reportHeight);
                     resizeObserver.observe(document.body);
                 }
+
+                // A dragged selection leaves as a cited quote
+                const quoteSource = \(ComposerQuoteLink.scriptLiteral(for: quoteSource));
+                document.addEventListener('dragstart', function(event) {
+                    const selection = window.getSelection();
+                    const lines = String(selection).split('\\n')
+                        .map(function(line) { return line.trim(); })
+                        .filter(function(line) { return line.length > 0; });
+                    if (!quoteSource || !event.dataTransfer || lines.length === 0) return;
+                    if (!selection.containsNode(event.target, true)) return;
+                    const quote = lines.map(function(line) { return '> ' + line; }).join('\\n');
+                    event.dataTransfer.clearData();
+                    event.dataTransfer.setData('text/plain', quote + '\\n\\n' + quoteSource.attribution + '\\n');
+                });
 
                 // Report the selection once it settles, for Quote to Draft
                 let selectionTimer;

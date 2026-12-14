@@ -44,4 +44,20 @@ final class QuoteToDraftTests: XCTestCase {
         XCTAssertTrue(ReaderAction.all.contains { $0.id == ReaderAction.quoteToDraft.id })
         XCTAssertEqual(ComposerHandoff.quote.message, "Quoted to Draft")
     }
+
+    func testAttributionMatchesComposer() throws {
+        let url = try XCTUnwrap(URL(string: "https://www.example.com/a_(b)?c=1"))
+        XCTAssertEqual(ComposerQuoteLink.Source(title: "T", url: url).attribution,
+                       "— [example.com](https://www.example.com/a_%28b%29?c=1)")
+        XCTAssertEqual(ComposerQuoteLink.Source(title: "A Report", url: nil).attribution, "— A Report")
+        XCTAssertEqual(ComposerQuoteLink.Source(title: "", url: nil).attribution, "— Source")
+    }
+
+    func testScriptLiteralCannotCloseItsScript() throws {
+        XCTAssertEqual(ComposerQuoteLink.scriptLiteral(for: nil), "null")
+        let literal = ComposerQuoteLink.scriptLiteral(for: .init(title: "</script><b>", url: nil))
+        XCTAssertFalse(literal.contains("<"))
+        let decoded = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(literal.utf8)) as? [String: String])
+        XCTAssertEqual(decoded["attribution"], "— </script><b>")
+    }
 }
