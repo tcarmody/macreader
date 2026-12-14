@@ -6,6 +6,8 @@ struct ReaderRow: View {
     let title: String
     let source: String
     var sourceSymbol: String? = nil
+    /// The publisher's site (or feed) address; its favicon leads the row.
+    var faviconURL: URL? = nil
     let time: String
     let preview: String?
     let isRead: Bool
@@ -38,23 +40,43 @@ struct ReaderRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        // Three columns, as Mail and NetNewsWire set a row: unread mark,
+        // the publisher's favicon, then the text with the date at the
+        // trailing edge of the title line.
+        HStack(alignment: .top, spacing: 6) {
             Circle()
                 .fill(isRead ? Color.clear : Color.accentColor)
                 .frame(width: 7, height: 7)
-                .frame(width: 12, height: 18)
+                .frame(width: 10, height: 18)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(highlightedTitle)
-                    .paneFont(.headline)
-                    .fontWeight(isRead ? .regular : .semibold)
-                    .foregroundStyle(isRead ? .secondary : .primary)
-                    .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
+            Group {
+                if let faviconURL {
+                    FaviconView(url: faviconURL, size: 16)
+                } else {
+                    Image(systemName: sourceSymbol ?? "doc.text")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 16, height: 18)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: appState.settings.listDensity == .compact ? 2 : 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(highlightedTitle)
+                        .paneFont(.headline)
+                        .fontWeight(isRead ? .regular : .semibold)
+                        .foregroundStyle(isRead ? .secondary : .primary)
+                        .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
+                    Spacer(minLength: 0)
+                    Text(time)
+                        .paneFont(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                }
                 HStack(spacing: 4) {
-                    if let sourceSymbol { Image(systemName: sourceSymbol) }
                     Text(source).lineLimit(1)
-                    Text("·")
-                    Text(time).lineLimit(1)
                     Spacer(minLength: 4)
                     if isFeatured { Image(systemName: "star.fill").help("Featured") }
                     if isBookmarked { Image(systemName: "bookmark.fill").help("Bookmarked") }

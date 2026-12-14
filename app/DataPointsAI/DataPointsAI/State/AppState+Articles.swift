@@ -545,6 +545,23 @@ extension AppState {
         }
     }
 
+    /// Selects the next unread article after the selection, wrapping to the
+    /// top of the list. Does nothing when everything shown is read.
+    func navigateToNextUnread() {
+        guard !showLibrary else { return }
+        let all = groupedArticles.flatMap { $0.articles }
+        let start = (all.firstIndex { $0.id == selectedArticle?.id } ?? -1) + 1
+        guard let next = (all[start...] + all[..<start]).first(where: { !$0.isRead }) else { return }
+        selectedArticle = next
+        selectedArticleIds = [next.id]
+        Task { await loadArticleDetail(for: next) }
+    }
+
+    /// Whether the list shows an unread article other than the selection.
+    var hasNextUnread: Bool {
+        !showLibrary && groupedArticles.contains { $0.articles.contains { !$0.isRead && $0.id != selectedArticle?.id } }
+    }
+
     // MARK: - Copy & Share Operations
 
     /// Copy article title to clipboard

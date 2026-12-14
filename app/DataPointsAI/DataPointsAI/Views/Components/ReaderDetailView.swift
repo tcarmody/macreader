@@ -291,6 +291,16 @@ struct ReaderDetailView: View {
                 Label(item.isBookmarked ? "Remove Bookmark" : "Bookmark", systemImage: item.isBookmarked ? "bookmark.fill" : "bookmark")
             }.helpLabel(item.isBookmarked ? "Remove Bookmark" : "Bookmark")
         }
+        // The reader's verbs, from the same registry as the Reader menu.
+        ToolbarItem(id: "summarize", placement: .primaryAction, showsByDefault: true) {
+            toolbarButton(.summarize)
+        }
+        ToolbarItem(id: "quote", placement: .primaryAction, showsByDefault: true) {
+            toolbarButton(.quoteToDraft)
+        }
+        ToolbarItem(id: "send-to-composer", placement: .primaryAction, showsByDefault: false) {
+            toolbarButton(.sendToComposer)
+        }
         ToolbarItem(id: "share", placement: .primaryAction, showsByDefault: true) {
             Menu {
                 if let url = item.url { ShareLink(item: url) { Label("Share Link", systemImage: "link") } }
@@ -343,6 +353,15 @@ struct ReaderDetailView: View {
             }
         }
         .disabled(!action.isEnabled(for: item, activity: activity))
+    }
+
+    private func toolbarButton(_ action: ReaderAction) -> some View {
+        let title = action.title(for: item)
+        return Button { perform(action.command) } label: {
+            Label(title, systemImage: action.systemImage)
+        }
+        .disabled(!action.isEnabled(for: item, activity: activity))
+        .helpLabel(title)
     }
 
     private var activity: ReaderActivity {

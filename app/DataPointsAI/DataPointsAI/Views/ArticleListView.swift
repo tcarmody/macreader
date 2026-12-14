@@ -86,6 +86,23 @@ struct ArticleListView: View {
                     .helpLabel(alreadySaved ? "Search already pinned" : "Pin this search")
                 }
 
+                // The list's verbs: Refresh and Next Unread (BLUESKY.md).
+                Button {
+                    Task { try? await appState.refreshFeeds() }
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                }
+                .disabled(appState.isSyncing)
+                .helpLabel("Refresh Feeds (⇧⌘R)")
+
+                Button {
+                    appState.navigateToNextUnread()
+                } label: {
+                    Label("Next Unread", systemImage: "chevron.down.circle")
+                }
+                .disabled(!appState.hasNextUnread)
+                .helpLabel("Next Unread (⌥⌘])")
+
                 // Sort menu
                 Menu {
                     Picker("Sort", selection: $appState.sortOption) {

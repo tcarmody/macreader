@@ -35,6 +35,7 @@ struct ArticleRow: View {
     private var row: some View {
         ReaderRow(title: article.displayTitle,
                   source: feedName(for: article.feedId) ?? "Article",
+                  faviconURL: appState.feeds.first { $0.id == article.feedId }?.url ?? article.url,
                   time: article.timeAgo, preview: article.summaryPreview,
                   isRead: article.isRead, isBookmarked: article.isBookmarked,
                   isFeatured: article.isFeatured, hasSummary: article.summaryShort != nil,

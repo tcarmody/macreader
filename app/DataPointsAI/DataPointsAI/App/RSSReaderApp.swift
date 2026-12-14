@@ -119,6 +119,10 @@ struct RSSReaderApp: App {
                 }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(appState.showLibrary ? appState.visibleLibraryItems.isEmpty : appState.groupedArticles.flatMap { $0.articles }.isEmpty)
+
+                Button("Next Unread") { appState.navigateToNextUnread() }
+                    .keyboardShortcut("]", modifiers: [.command, .option])
+                    .disabled(!appState.hasNextUnread)
             }
 
             // View menu

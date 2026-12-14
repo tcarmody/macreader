@@ -370,32 +370,7 @@ struct MainView: View {
         }
     }
 
-    private func navigateToNextUnread() {
-        let allArticles = appState.groupedArticles.flatMap { $0.articles }
-        guard !allArticles.isEmpty else { return }
-
-        let currentId = appState.selectedArticle?.id
-        let currentIndex = currentId.flatMap { id in
-            allArticles.firstIndex(where: { $0.id == id })
-        }
-
-        // Search for next unread starting after current position
-        let startIndex = (currentIndex ?? -1) + 1
-
-        // First, search from current position to end
-        if let nextUnread = allArticles[startIndex...].first(where: { !$0.isRead }) {
-            selectArticle(nextUnread)
-            return
-        }
-
-        // If not found, wrap around and search from beginning
-        if startIndex > 0, let nextUnread = allArticles[..<startIndex].first(where: { !$0.isRead }) {
-            selectArticle(nextUnread)
-            return
-        }
-
-        // No unread articles found - could show feedback here if desired
-    }
+    private func navigateToNextUnread() { appState.navigateToNextUnread() }
 
     private func selectArticle(_ article: Article) {
         appState.selectedArticle = article

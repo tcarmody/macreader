@@ -55,7 +55,7 @@ Taken chords worth knowing before adding one:
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
 ⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
 ⌥⌘1 Reading Layout  ⌥⌘2 Quoting Layout     ⌥⌘3 Writing Layout
-⌥⌘I Show Inspector   ⌃⌘G Group by Story
+⌥⌘I Show Inspector   ⌃⌘G Group by Story     ⌥⌘] Next Unread
 ```
 
 The inspector (`.inspector` on the reader, View > Show Inspector, and a
@@ -63,9 +63,17 @@ The inspector (`.inspector` on the reader, View > Show Inspector, and a
 article. It doesn't replace the reader's own sections, and it keeps the
 system look: no article theme.
 
+The toolbars carry verbs. The list has Refresh and Next Unread; the
+reader has Summarize and Quote to Draft beside Mark as Read, Bookmark and
+Share (Send to Composer is there to add through Customize Toolbar). Each
+is also a menu item with a chord. A row in the list is three columns:
+unread mark, the publisher's favicon, then the title with the date at the
+trailing edge, and the source and status glyphs under it. Compact density
+keeps to those two lines; rows are never cards.
+
 View > Group by Story (off by default) folds same-event articles into
-one row, the way Mail shows a conversation: the newest article in the
-section leads, with a count and a chevron that lists the rest under it.
+one row, the way Mail shows a conversation: the first article in the
+section's order leads, with a count and a chevron that lists the rest under it.
 The lead is a real article with its own headline; the generated story
 label is never shown. Groups come from `GET /digest/story-groups` (the
 last 48 hours), so older articles stay ungrouped. `StoryThreads` does the
