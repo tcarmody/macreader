@@ -32,6 +32,10 @@ struct ReaderDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // The section tabs and the inspector show the same three
+            // sections, so only one of them is ever on screen: with the
+            // inspector open, the main pane is the article alone.
+            if !appState.inspectorVisible {
             Picker("Reader section", selection: $activeTab) {
                 ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
             }
@@ -42,6 +46,7 @@ struct ReaderDetailView: View {
             .themedSurface(.chrome, theme: theme)
             .accessibilityLabel("Reader sections")
             .accessibilityHint("Choose Content, Summary, Related, or Ask")
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -76,6 +81,11 @@ struct ReaderDetailView: View {
         }
         .toolbar(id: "reader-toolbar") { readerToolbar.customizationBehavior(.reorderable) }
         .toolbarRole(.editor)
+        .onChange(of: appState.inspectorVisible) { _, isVisible in
+            guard isVisible, activeTab != .article else { return }
+            if DetailTab.inspectorTabs.contains(activeTab) { inspectorTab = activeTab }
+            activeTab = .article
+        }
         .onChange(of: activeTab) { oldTab, newTab in
             scrollOffsets[oldTab] = scrollState.offset
             ReaderPositionStore.shared.save(itemID: item.id, contentLength: contentLength,
@@ -281,12 +291,12 @@ struct ReaderDetailView: View {
             .helpLabel(appState.readerModeEnabled ? "Exit Reader Mode (f)" : "Enter Reader Mode (f)")
             .accessibilityHint(appState.readerModeEnabled ? "Uses the reader typography settings" : "Uses the reader typography settings")
         }
-        ToolbarItem(id: "mark-read", placement: .primaryAction, showsByDefault: true) {
+        ToolbarItem(id: "mark-read", placement: .primaryAction, showsByDefault: false) {
             Button { updateRead() } label: {
                 Label(item.isRead ? "Mark as Unread" : "Mark as Read", systemImage: item.isRead ? "envelope.badge" : "envelope.open")
             }.helpLabel(item.isRead ? "Mark as Unread" : "Mark as Read")
         }
-        ToolbarItem(id: "bookmark", placement: .primaryAction, showsByDefault: true) {
+        ToolbarItem(id: "bookmark", placement: .primaryAction, showsByDefault: false) {
             Button { toggleBookmark() } label: {
                 Label(item.isBookmarked ? "Remove Bookmark" : "Bookmark", systemImage: item.isBookmarked ? "bookmark.fill" : "bookmark")
             }.helpLabel(item.isBookmarked ? "Remove Bookmark" : "Bookmark")
@@ -388,7 +398,7 @@ struct ReaderDetailView: View {
     private func consumePendingTab() {
         guard let tab = appState.pendingDetailTab else { return }
         appState.pendingDetailTab = nil
-        activeTab = tab
+        if appState.inspectorVisible && DetailTab.inspectorTabs.contains(tab) { inspectorTab = tab } else { activeTab = tab }
         if tab == .ai && item.summaryFull == nil { summarize() }
         if tab == .related && item.relatedLinks.isEmpty { findRelated() }
     }

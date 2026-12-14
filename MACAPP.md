@@ -63,9 +63,14 @@ The inspector (`.inspector` on the reader, View > Show Inspector, and a
 article. It doesn't replace the reader's own sections, and it keeps the
 system look: no article theme.
 
-The toolbars carry verbs. The list has Refresh and Next Unread; the
-reader has Summarize and Quote to Draft beside Mark as Read, Bookmark and
-Share (Send to Composer is there to add through Customize Toolbar). Each
+The toolbars carry verbs, and only verbs, about a dozen across the
+window. The sidebar has Add and Refresh. The list has one Group and Sort
+menu, Next Unread and More; its bulk buttons appear only when more than
+one article is selected. The reader has Reader Mode, Summarize, Quote to
+Draft, Share, the inspector and More; Mark as Read, Bookmark and Send to
+Composer can be added through Customize Toolbar. With the inspector open
+the reader's section tabs are hidden, since the inspector shows the same
+sections. Each
 is also a menu item with a chord. A row in the list is three columns:
 unread mark, the publisher's favicon, then the title with the date at the
 trailing edge, and the source and status glyphs under it. Compact density
