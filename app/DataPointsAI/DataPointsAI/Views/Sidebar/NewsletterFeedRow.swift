@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Row for a newsletter feed with mail icon
 struct NewsletterFeedRow: View {
@@ -15,7 +16,7 @@ struct NewsletterFeedRow: View {
 
                 if feed.unreadCount > 0 {
                     Text("\(feed.unreadCount)")
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)

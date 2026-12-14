@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import DPUI
 
 /// Preferences window
 struct SettingsView: View {

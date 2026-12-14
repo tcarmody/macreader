@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Header for the Pinned Searches section with collapse toggle
 struct SavedSearchesHeader: View {
@@ -9,7 +10,7 @@ struct SavedSearchesHeader: View {
         Button(action: onToggle) {
             HStack(spacing: 6) {
                 Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .frame(width: 12)
 
@@ -17,7 +18,7 @@ struct SavedSearchesHeader: View {
                     .foregroundStyle(.secondary)
 
                 Text("Pinned Searches")
-                    .font(.headline)
+                    .paneFont(.headline)
                     .foregroundStyle(.primary)
 
                 Spacer(minLength: 4)

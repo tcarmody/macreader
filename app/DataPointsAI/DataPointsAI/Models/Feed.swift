@@ -2,6 +2,7 @@ import Foundation
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import DPUI
 
 /// Feed model (matches FeedResponse from API)
 struct Feed: Identifiable, Codable, Hashable, Sendable {
@@ -411,35 +412,7 @@ enum ArticleLineSpacing: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// List density options for article list
-enum ListDensity: String, Codable, CaseIterable, Sendable {
-    case compact = "compact"
-    case comfortable = "comfortable"
-    case spacious = "spacious"
-
-    var label: String {
-        switch self {
-        case .compact: return "Compact"
-        case .comfortable: return "Comfortable"
-        case .spacious: return "Spacious"
-        }
-    }
-
-    var verticalPadding: CGFloat {
-        switch self {
-        case .compact: return 4
-        case .comfortable: return 8
-        case .spacious: return 12
-        }
-    }
-
-    var showSummaryPreview: Bool {
-        switch self {
-        case .compact: return false
-        case .comfortable, .spacious: return true
-        }
-    }
-}
+// ListDensity lives in DPUI (datapoints-common), shared with Composer.
 
 /// Typeface options for the application UI
 enum AppTypeface: String, Codable, CaseIterable, Sendable {

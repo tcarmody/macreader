@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// Appearance settings tab
 struct AppearanceSettingsView: View {
@@ -39,7 +40,7 @@ struct AppearanceSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
-                Text("Article Theme")
+                Text("Theme")
             }
 
             Section {

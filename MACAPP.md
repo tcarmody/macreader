@@ -95,6 +95,18 @@ Midnight, plus Auto) are the sanctioned exception to MACUX.md's
 changes, and they need contrast-mode variants. See
 [ArticleTheme.swift](app/DataPointsAI/DataPointsAI/Models/ArticleTheme.swift).
 
+Themes paint the list and the reader's section and status bars too
+(`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
+look alone.
+
+## Text size
+
+Per pane, Composer's model
+([App/PaneFontSizes.swift](app/DataPointsAI/DataPointsAI/App/PaneFontSizes.swift)):
+sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
+pane. The reader's size is the font size setting, which the same
+commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
+
 ## Sheets in use
 
 Edit Feed, Add to Library, Import OPML, Feature Article, Setup
