@@ -1,0 +1,15 @@
+{
+  "originHash" : "b581eb71940f900d5ac6c9209a8bf9d720260b80a4df08b2d4cf365a24d4fc99",
+  "pins" : [
+    {
+      "identity" : "datapoints-common",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tcarmody/datapoints-common",
+      "state" : {
+        "revision" : "47e8b927d7cad0dc35341ba6e2a61aba9a6dcb7b",
+        "version" : "0.6.0"
+      }
+    }
+  ],
+  "version" : 3
+}
