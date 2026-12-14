@@ -30,7 +30,7 @@ struct LibraryView: View {
                         List(selection: $appState.selectedLibraryItemIds) {
                             ForEach(appState.visibleLibraryItems) { item in
                                 ReaderRow(title: item.displayName, source: item.type == .url ? (item.url.host ?? "URL") : item.type.label,
-                                    sourceSymbol: item.type.iconName, time: item.timeAgo, preview: item.summaryShort,
+                                    sourceSymbol: item.type.iconName, faviconURL: item.type == .url ? item.url : nil, time: item.timeAgo, preview: item.summaryShort,
                                     isRead: item.isRead, isBookmarked: item.isBookmarked, hasSummary: item.summaryShort != nil)
                                     .tag(item.id).id(item.id)
                                     .contextMenu { contextMenu(item) }
@@ -211,7 +211,7 @@ struct LibraryView: View {
                 ShareLink(item: item.url) { Label("Share", systemImage: "square.and.arrow.up") }
             }
             Divider()
-            Button(item.summaryShort == nil ? "Summarize" : "Regenerate Summary", systemImage: item.summaryShort == nil ? "sparkles" : "arrow.clockwise") {
+            Button(item.summaryShort == nil ? "Summarize" : "Regenerate Summary", systemImage: item.summaryShort == nil ? FeatureSymbol.summarize : "arrow.clockwise") {
                 Task {
                     await appState.loadLibraryItemDetail(for: item)
                     if appState.selectedLibraryItemDetail?.id == item.id { appState.pendingDetailTab = .ai }

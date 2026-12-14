@@ -4,11 +4,38 @@ import SwiftUI
 struct ArticleRow: View {
     let article: Article
     var isMultiSelected: Bool = false
+    /// Set when Group by Story folds this article into a thread.
+    var storyRole: StoryRole? = nil
     @EnvironmentObject var appState: AppState
 
     var body: some View {
+        HStack(alignment: .center, spacing: 6) {
+            if case .member = storyRole {
+                // Under its lead, as Mail indents a conversation's messages.
+                Color.clear.frame(width: 14, height: 1).accessibilityHidden(true)
+            }
+            row
+            if case .lead(let story, let count, let isExpanded) = storyRole {
+                Button { appState.toggleStory(story) } label: {
+                    HStack(spacing: 2) {
+                        Text("\(count)").monospacedDigit()
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .helpLabel(isExpanded ? "Hide the other \(count - 1) on this story" : "Show all \(count) on this story")
+                .accessibilityLabel("\(count) articles on this story")
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+            }
+        }
+    }
+
+    private var row: some View {
         ReaderRow(title: article.displayTitle,
                   source: feedName(for: article.feedId) ?? "Article",
+                  faviconURL: appState.feeds.first { $0.id == article.feedId }?.url ?? article.url,
                   time: article.timeAgo, preview: article.summaryPreview,
                   isRead: article.isRead, isBookmarked: article.isBookmarked,
                   isFeatured: article.isFeatured, hasSummary: article.summaryShort != nil,
@@ -127,7 +154,7 @@ struct ArticleRow: View {
             } label: {
                 Label(
                     hasSummary ? "Regenerate Summary" : "Summarize",
-                    systemImage: hasSummary ? "arrow.clockwise" : "sparkles"
+                    systemImage: hasSummary ? "arrow.clockwise" : FeatureSymbol.summarize
                 )
             }
 

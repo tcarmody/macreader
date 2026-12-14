@@ -10,10 +10,13 @@ enum DetailTab: String, CaseIterable {
     /// positions), so it stays "Chat" while the label follows the shared
     /// vocabulary, where every conversation is "Ask".
     var title: String { self == .chat ? "Ask" : rawValue }
+
+    /// The sections the inspector can show beside the article.
+    static let inspectorTabs: [DetailTab] = [.ai, .related, .chat]
 }
 
 enum ReaderCommand {
-    case extract, extractAuthenticated, login, summarize, findRelated, promote, delete
+    case extract, extractAuthenticated, login, summarize, findRelated, quote, promote, delete
 }
 
 /// Presentation data shared by feed articles and privately saved documents.

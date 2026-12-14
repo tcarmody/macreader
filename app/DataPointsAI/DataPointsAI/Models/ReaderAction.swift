@@ -3,14 +3,16 @@ import SwiftUI
 /// In-flight reader operations. An action that would collide with a running
 /// operation disables itself rather than queueing a second request.
 ///
-/// Only surfaces inside the reader know these — the menu bar sees the
-/// selected item but not the view's local task state, so it gates on
-/// availability alone (`ReaderActivity.idle`), exactly as it did before.
+/// Only surfaces inside the reader know the in-flight flags — the menu bar
+/// sees the selected item but not the view's local task state, so it gates
+/// on availability and on `hasSelection`, which lives in `AppState`.
 struct ReaderActivity: Equatable {
     var isFetching = false
     var isSummarizing = false
     var isFindingRelated = false
     var isPromoting = false
+    /// Text is selected in the article. Quote to Draft needs it.
+    var hasSelection = false
 
     static let idle = ReaderActivity()
 }
@@ -91,7 +93,7 @@ extension ReaderAction {
 
     static let summarize = ReaderAction(
         id: "summarize", command: .summarize, section: .intelligence,
-        systemImage: "sparkles", shortcut: nil,
+        systemImage: FeatureSymbol.summarize, shortcut: nil,
         role: nil,
         titleFor: { $0?.summaryFull == nil ? "Generate Summary" : "Regenerate Summary" },
         availableFor: { _ in true },
@@ -105,6 +107,18 @@ extension ReaderAction {
         titleFor: { _ in "Find Related Articles" },
         availableFor: { _ in true },
         enabledFor: { _, activity in !activity.isFindingRelated }
+    )
+
+    /// The selected passage goes to Composer's current draft as a cited
+    /// blockquote (BLUESKY.md, "Quote to Draft"). Also in the article's
+    /// context menu.
+    static let quoteToDraft = ReaderAction(
+        id: "quote", command: .quote, section: .intelligence,
+        systemImage: "text.quote", shortcut: .quoteToDraft,
+        role: nil,
+        titleFor: { _ in "Quote to Draft" },
+        availableFor: { _ in true },
+        enabledFor: { _, activity in activity.hasSelection }
     )
 
     static let sendToComposer = ReaderAction(
@@ -127,7 +141,7 @@ extension ReaderAction {
 
     static let all: [ReaderAction] = [
         extractArticle, extractWithSession, logInToSite,
-        summarize, findRelated, sendToComposer,
+        summarize, findRelated, quoteToDraft, sendToComposer,
         deleteFromLibrary,
     ]
 

@@ -53,8 +53,44 @@ Taken chords worth knowing before adding one:
 ```
 ⇧⌘E Export OPML     ⇧⌘R Refresh      ⇧⌘S Summarize    ⌘R Mark as Read
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
-⌥⌘R Find Related    ⇧⌘P Send to Composer
+⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
+⌥⌘1 Reading Layout  ⌥⌘2 Quoting Layout     ⌥⌘3 Writing Layout
+⌥⌘I Show Inspector   ⌃⌘G Group by Story     ⌥⌘] Next Unread
 ```
+
+The inspector (`.inspector` on the reader, View > Show Inspector, and a
+`sidebar.right` toolbar button) shows Summary, Related or Ask beside the
+article. It doesn't replace the reader's own sections, and it keeps the
+system look: no article theme.
+
+The toolbars carry verbs, and only verbs, about a dozen across the
+window. The sidebar has Add and Refresh. The list has one Group and Sort
+menu, Next Unread and More; its bulk buttons appear only when more than
+one article is selected. The reader has Reader Mode, Summarize, Quote to
+Draft, Share, the inspector and More; Mark as Read, Bookmark and Send to
+Composer can be added through Customize Toolbar. With the inspector open
+the reader's section tabs are hidden, since the inspector shows the same
+sections. Each
+is also a menu item with a chord. A row in the list is three columns:
+unread mark, the publisher's favicon, then the title with the date at the
+trailing edge, and the source and status glyphs under it. Compact density
+keeps to those two lines; rows are never cards.
+
+View > Group by Story (off by default) folds same-event articles into
+one row, the way Mail shows a conversation: the first article in the
+section's order leads, with a count and a chevron that lists the rest under it.
+The lead is a real article with its own headline; the generated story
+label is never shown. Groups come from `GET /digest/story-groups`, asked
+for the last eight days in two-day windows (`since` and `until`), since
+one detection pass only reads so much text. Older articles stay ungrouped. `StoryThreads` does the
+arranging; j/k and the arrow keys skip a collapsed story's hidden rows.
+
+The three layouts (View menu, `ReaderLayout`) are arrangements, not
+modes. Reading shows the sidebar, list and reader. Quoting tiles the two apps
+at half each: this window moves to the left of the screen and Composer
+opens its draft window on the right (`composer://draft?tile=half`,
+without switching apps). Writing does the same at a third and two thirds
+and switches to the draft. The draft is Composer's; this app has no draft pane.
 
 That file also documents the vim-style single-key navigation set
 (`j`/`k`/`n`/`o`/`r`/`u`/`s`/`b`/`g g`/`G`/`/`/`A`/`;`/`'`/`f`).
@@ -65,8 +101,8 @@ menus, and one chord gets one owner.
 
 ## Reader actions
 
-The seven reader actions (extract, extract with session, log in,
-summarize, find related, send to composer, delete) are described
+The eight reader actions (extract, extract with session, log in,
+summarize, find related, quote to draft, send to composer, delete) are described
 once in
 [Models/ReaderAction.swift](app/DataPointsAI/DataPointsAI/Models/ReaderAction.swift)
 — title, icon, section, chord, availability, enablement — and every
@@ -79,6 +115,31 @@ surface renders from that list:
 
 Adding a case to `ReaderAction.all` reaches all of them. Don't
 hand-write an action into one surface.
+
+### Quote to Draft
+
+The first step of datapoints-common's `docs/BLUESKY.md`. With text
+selected in the article, Reader > Quote to Draft (⇧⌘', also in the
+article's context menu) sends the passage to Composer, which appends it
+to its current draft as a blockquote cited to the article.
+
+- The selection comes from the article's web view (`selectionchange`,
+  reported to `AppState.readerSelection`), so the action is enabled only
+  on the Content tab with text selected. Summary and Ask text is SwiftUI
+  `Text`, whose selection the app can't read.
+- The passage travels as a `composer://quote?text=…&url=…&title=…&item=…`
+  link ([ComposerQuoteLink.swift](app/DataPointsAI/DataPointsAI/Models/ComposerQuoteLink.swift)),
+  opened without activating Composer. It does not go through the backend:
+  drafts are written only by the Composer on this Mac, and its cloud copy
+  refuses draft writes.
+- Dragging the selection out of the article does the same without the
+  command: the page's `dragstart` handler puts a cited Markdown blockquote
+  on the pasteboard (`> lines`, then `— [outlet](link)`), which Composer's
+  editor inserts as a formatted quote. Any other app gets the Markdown.
+  A dragged quote is not recorded in the draft's Sources; the command is.
+- The article is sent to Composer first (the same call as Send to
+  Composer) so the draft can list it as a source. If that fails the quote
+  still goes, cited by its link.
 
 Availability vs enablement differs by surface on purpose:
 unavailable actions are **hidden** in the reader's own menus
@@ -95,9 +156,21 @@ Midnight, plus Auto) are the sanctioned exception to MACUX.md's
 changes, and they need contrast-mode variants. See
 [ArticleTheme.swift](app/DataPointsAI/DataPointsAI/Models/ArticleTheme.swift).
 
-Themes paint the list and the reader's section and status bars too
-(`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
-look alone.
+Themes paint the article list and the reader's section and status bars
+too (`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
+look alone. They stop there: the title bar, toolbar, sidebar and Settings
+keep the system appearance and the user's accent colour. Don't apply a
+theme's colours, tint or light/dark choice to the window root.
+
+## Feature symbols
+
+There is no AI mark: no `sparkles`. Each model-backed feature shows the SF
+Symbol for what it does, from
+[Models/FeatureSymbol.swift](app/DataPointsAI/DataPointsAI/Models/FeatureSymbol.swift)
+(the table is in datapoints-common `docs/UI-LANGUAGE.md`, principle 6).
+Where a surface must say that text came from a model, it says so in words
+with a quiet "Generated" badge. The web app uses the nearest lucide icon
+(`Text` for summaries).
 
 ## Text size
 
@@ -106,6 +179,15 @@ Per pane, Composer's model
 sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
 pane. The reader's size is the font size setting, which the same
 commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
+
+## Typefaces
+
+Settings > Appearance offers an app typeface (titles, summaries) and a
+content typeface (the article's HTML). Besides the faces macOS ships,
+both lists offer EB Garamond and Courier Prime, which ship inside DPUI
+(`BundledFont`) and are registered at launch in `RSSReaderApp.init`.
+The reader is a WKWebView in another process that can't see those, so
+`HTMLContentView` adds `BundledFont.fontFaceCSS(for:)` to its styles.
 
 ## Sheets in use
 

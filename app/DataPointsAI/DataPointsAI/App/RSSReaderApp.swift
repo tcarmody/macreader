@@ -2,6 +2,7 @@ import SwiftUI
 import CoreSpotlight
 import UserNotifications
 import UniformTypeIdentifiers
+import DPUI
 
 @main
 struct RSSReaderApp: App {
@@ -11,6 +12,11 @@ struct RSSReaderApp: App {
     @State private var isExporting = false
     @State private var showSetupWizard = false
     @State private var hasCheckedForAPIKey = false
+
+    init() {
+        // EB Garamond and Courier Prime ship inside DPUI, not macOS.
+        BundledFont.registerAll()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -27,6 +33,9 @@ struct RSSReaderApp: App {
 
                         // Start newsletter watcher if auto-import is enabled
                         await NewsletterWatcherService.shared.startWatchingIfEnabled()
+
+                        // Story threads, if View > Group by Story was left on
+                        await appState.loadStoryThreads()
 
                         // Check if we need to show the setup wizard (no API keys configured)
                         if !hasCheckedForAPIKey {
@@ -116,6 +125,10 @@ struct RSSReaderApp: App {
                 }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(appState.showLibrary ? appState.visibleLibraryItems.isEmpty : appState.groupedArticles.flatMap { $0.articles }.isEmpty)
+
+                Button("Next Unread") { appState.navigateToNextUnread() }
+                    .keyboardShortcut("]", modifiers: [.command, .option])
+                    .disabled(!appState.hasNextUnread)
             }
 
             // View menu
@@ -180,6 +193,8 @@ struct RSSReaderApp: App {
                 }
                 .pickerStyle(.inline)
 
+                storyCommands
+
                 Divider()
 
                 // Sorting options
@@ -203,6 +218,12 @@ struct RSSReaderApp: App {
                 }
                 .keyboardShortcut("s", modifiers: [.command, .control])
 
+                Button(appState.inspectorVisible ? "Hide Inspector" : "Show Inspector") {
+                    appState.inspectorVisible.toggle()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(appState.activeReaderItem == nil)
+
                 Divider()
 
                 // Reader Mode shortcut lives on the bare `f` key
@@ -212,6 +233,10 @@ struct RSSReaderApp: App {
                 Button(appState.readerModeEnabled ? "Exit Reader Mode" : "Enter Reader Mode") {
                     appState.readerModeEnabled.toggle()
                 }
+
+                Divider()
+
+                layoutCommands
 
                 Divider()
 
@@ -494,8 +519,10 @@ struct RSSReaderApp: App {
                     .keyboardShortcut(action.shortcut)
                     // Shown disabled rather than hidden, per MACUX.md — the
                     // reader's own task state isn't visible from here, so
-                    // availability is the only gate.
-                    .disabled(!action.isEnabled(for: appState.activeReaderItem, activity: .idle))
+                    // availability and the selection are the only gates.
+                    .disabled(!action.isEnabled(
+                        for: appState.activeReaderItem,
+                        activity: ReaderActivity(hasSelection: !appState.readerSelection.isEmpty)))
                 }
             }
 
@@ -592,6 +619,31 @@ struct RSSReaderApp: App {
     }
 
     // MARK: - OPML Export
+
+    /// View > Group by Story: same-event articles fold into one row with a
+    /// count and a disclosure chevron. Off by default.
+    @ViewBuilder
+    private var storyCommands: some View {
+        Toggle("Group by Story", isOn: Binding(
+            get: { appState.groupByStory },
+            set: { isOn in Task { await appState.setGroupByStory(isOn) } }
+        ))
+        .keyboardShortcut("g", modifiers: [.command, .control])
+        Button("Expand All Stories") { appState.expandAllStories() }
+            .disabled(!appState.groupByStory || appState.storyThreads.isEmpty)
+        Button("Collapse All Stories") { appState.collapseAllStories() }
+            .disabled(!appState.groupByStory || appState.expandedStories.isEmpty)
+    }
+
+    /// View > Reading, Quoting and Writing Layout (BLUESKY.md): three
+    /// arrangements, not modes. ⌥⌘1 to ⌥⌘3, because ⌘1 to ⌘4 pick a filter.
+    @ViewBuilder
+    private var layoutCommands: some View {
+        ForEach(ReaderLayout.allCases) { layout in
+            Button(layout.title) { appState.apply(layout) }
+                .keyboardShortcut(layout.key, modifiers: [.command, .option])
+        }
+    }
 
     /// Text size, per pane (datapoints-common docs/UI-LANGUAGE.md, D3). The
     /// shortcuts act on the pane last focused or clicked; the submenu reaches

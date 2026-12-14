@@ -101,7 +101,7 @@ struct StatisticsSettingsView: View {
                             Text("Analyzing topics...")
                         }
                     } else {
-                        Label("Analyze Current Topics", systemImage: "sparkles")
+                        Label("Analyze Current Topics", systemImage: FeatureSymbol.topics)
                     }
                 }
                 .disabled(isClusteringTopics)

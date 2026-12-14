@@ -18,6 +18,8 @@ struct ReaderDetailView: View {
     @State private var showDelete = false
     @State private var summaryTask: Task<Void, Never>?
     @State private var scrollOffsets: [DetailTab: CGFloat] = [:]
+    /// The inspector's section, remembered per window.
+    @SceneStorage("reader.inspectorTab") private var inspectorTab: DetailTab = .ai
 
     private var fontSize: ArticleFontSize {
         appState.readerModeEnabled ? appState.settings.readerModeFontSize : appState.settings.articleFontSize
@@ -30,6 +32,10 @@ struct ReaderDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // The section tabs and the inspector show the same three
+            // sections, so only one of them is ever on screen: with the
+            // inspector open, the main pane is the article alone.
+            if !appState.inspectorVisible {
             Picker("Reader section", selection: $activeTab) {
                 ForEach(DetailTab.allCases, id: \.self) { tab in Text(tab.title).tag(tab) }
             }
@@ -40,6 +46,7 @@ struct ReaderDetailView: View {
             .themedSurface(.chrome, theme: theme)
             .accessibilityLabel("Reader sections")
             .accessibilityHint("Choose Content, Summary, Related, or Ask")
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -69,8 +76,16 @@ struct ReaderDetailView: View {
             }
             statusBar
         }
+        .inspector(isPresented: $appState.inspectorVisible) {
+            inspector.inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+        }
         .toolbar(id: "reader-toolbar") { readerToolbar.customizationBehavior(.reorderable) }
         .toolbarRole(.editor)
+        .onChange(of: appState.inspectorVisible) { _, isVisible in
+            guard isVisible, activeTab != .article else { return }
+            if DetailTab.inspectorTabs.contains(activeTab) { inspectorTab = activeTab }
+            activeTab = .article
+        }
         .onChange(of: activeTab) { oldTab, newTab in
             scrollOffsets[oldTab] = scrollState.offset
             ReaderPositionStore.shared.save(itemID: item.id, contentLength: contentLength,
@@ -118,15 +133,47 @@ struct ReaderDetailView: View {
         } message: { Text("This deletes “\(item.title)” and its saved content.") }
     }
 
-    @ViewBuilder private var tabContent: some View {
-        switch activeTab {
+    /// Summary, Related or Ask beside the article (BLUESKY.md, "An inspector").
+    /// A second place to see them, not a replacement: the reader's own
+    /// sections stay. It is window furniture, so it keeps the system look
+    /// and takes no article theme.
+    private var inspector: some View {
+        VStack(spacing: 0) {
+            Picker("Inspector section", selection: $inspectorTab) {
+                ForEach(DetailTab.inspectorTabs, id: \.self) { tab in Text(tab.title).tag(tab) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .accessibilityLabel("Inspector section")
+            Divider()
+            ScrollView {
+                content(for: DetailTab.inspectorTabs.contains(inspectorTab) ? inspectorTab : .ai)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Inspector")
+    }
+
+    @ViewBuilder private var tabContent: some View { content(for: activeTab) }
+
+    @ViewBuilder private func content(for tab: DetailTab) -> some View {
+        switch tab {
         case .article:
             if let content = item.content, !content.isEmpty {
                 HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
                     fontSize: fontSize.bodyFontSize, lineHeight: lineSpacing.multiplier,
                     fontFamily: appState.settings.contentTypeface.cssFontFamily, theme: theme,
                     accessibilityContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
-                    reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+                    reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+                    onSelectionChange: { text in
+                        if appState.readerSelection != text { appState.readerSelection = text }
+                    },
+                    onQuote: { perform(.quote) },
+                    quoteSource: ComposerQuoteLink.Source(title: item.title, url: item.url))
                     .frame(height: contentHeight)
             } else {
                 ContentUnavailableView {
@@ -211,7 +258,7 @@ struct ReaderDetailView: View {
                 Text(isSummarizing ? "Generating summary…" : isFetching ? "Extracting content…" : isPromoting ? "Sending to Composer…" : "Finding related articles…")
             } else {
                 if let readTime = item.readTime { Text(readTime) }
-                if item.summaryFull != nil { Label("Summarized", systemImage: "sparkles") }
+                if item.summaryFull != nil { Label("Summarized", systemImage: FeatureSymbol.summarize) }
             }
             Spacer(minLength: 4)
             Text("\(Int(scrollState.scrollProgress * 100))%")
@@ -244,15 +291,25 @@ struct ReaderDetailView: View {
             .helpLabel(appState.readerModeEnabled ? "Exit Reader Mode (f)" : "Enter Reader Mode (f)")
             .accessibilityHint(appState.readerModeEnabled ? "Uses the reader typography settings" : "Uses the reader typography settings")
         }
-        ToolbarItem(id: "mark-read", placement: .primaryAction, showsByDefault: true) {
+        ToolbarItem(id: "mark-read", placement: .primaryAction, showsByDefault: false) {
             Button { updateRead() } label: {
                 Label(item.isRead ? "Mark as Unread" : "Mark as Read", systemImage: item.isRead ? "envelope.badge" : "envelope.open")
             }.helpLabel(item.isRead ? "Mark as Unread" : "Mark as Read")
         }
-        ToolbarItem(id: "bookmark", placement: .primaryAction, showsByDefault: true) {
+        ToolbarItem(id: "bookmark", placement: .primaryAction, showsByDefault: false) {
             Button { toggleBookmark() } label: {
                 Label(item.isBookmarked ? "Remove Bookmark" : "Bookmark", systemImage: item.isBookmarked ? "bookmark.fill" : "bookmark")
             }.helpLabel(item.isBookmarked ? "Remove Bookmark" : "Bookmark")
+        }
+        // The reader's verbs, from the same registry as the Reader menu.
+        ToolbarItem(id: "summarize", placement: .primaryAction, showsByDefault: true) {
+            toolbarButton(.summarize)
+        }
+        ToolbarItem(id: "quote", placement: .primaryAction, showsByDefault: true) {
+            toolbarButton(.quoteToDraft)
+        }
+        ToolbarItem(id: "send-to-composer", placement: .primaryAction, showsByDefault: false) {
+            toolbarButton(.sendToComposer)
         }
         ToolbarItem(id: "share", placement: .primaryAction, showsByDefault: true) {
             Menu {
@@ -265,6 +322,12 @@ struct ReaderDetailView: View {
                 if let url = item.url { Button("Copy Link") { copy(url.absoluteString) } }
             } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 .helpLabel("Share")
+        }
+        ToolbarItem(id: "inspector", placement: .primaryAction, showsByDefault: true) {
+            Button { appState.inspectorVisible.toggle() } label: {
+                Label(appState.inspectorVisible ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
+            }
+            .helpLabel(appState.inspectorVisible ? "Hide Inspector (⌥⌘I)" : "Show Inspector (⌥⌘I)")
         }
         ToolbarItem(id: "more-actions", placement: .primaryAction, showsByDefault: true) {
             Menu {
@@ -302,9 +365,19 @@ struct ReaderDetailView: View {
         .disabled(!action.isEnabled(for: item, activity: activity))
     }
 
+    private func toolbarButton(_ action: ReaderAction) -> some View {
+        let title = action.title(for: item)
+        return Button { perform(action.command) } label: {
+            Label(title, systemImage: action.systemImage)
+        }
+        .disabled(!action.isEnabled(for: item, activity: activity))
+        .helpLabel(title)
+    }
+
     private var activity: ReaderActivity {
         ReaderActivity(isFetching: isFetching, isSummarizing: isSummarizing,
-                       isFindingRelated: isFindingRelated, isPromoting: isPromoting)
+                       isFindingRelated: isFindingRelated, isPromoting: isPromoting,
+                       hasSelection: activeTab == .article && !appState.readerSelection.isEmpty)
     }
 
     private func perform(_ command: ReaderCommand) {
@@ -313,7 +386,10 @@ struct ReaderDetailView: View {
         case .extractAuthenticated: fetchContent(authenticated: true)
         case .login: showLogin = true
         case .summarize: summarize()
-        case .findRelated: activeTab = .related; findRelated()
+        case .findRelated:
+            if appState.inspectorVisible { inspectorTab = .related } else { activeTab = .related }
+            findRelated()
+        case .quote: quote()
         case .promote: promote()
         case .delete: showDelete = true
         }
@@ -322,7 +398,7 @@ struct ReaderDetailView: View {
     private func consumePendingTab() {
         guard let tab = appState.pendingDetailTab else { return }
         appState.pendingDetailTab = nil
-        activeTab = tab
+        if appState.inspectorVisible && DetailTab.inspectorTabs.contains(tab) { inspectorTab = tab } else { activeTab = tab }
         if tab == .ai && item.summaryFull == nil { summarize() }
         if tab == .related && item.relatedLinks.isEmpty { findRelated() }
     }
@@ -351,7 +427,8 @@ struct ReaderDetailView: View {
     }
     private func summarize() {
         guard !isSummarizing else { return }
-        activeTab = .ai
+        // With the inspector showing the summary, the article stays put.
+        if !(appState.inspectorVisible && inspectorTab == .ai) { activeTab = .ai }
         isSummarizing = true
         operationError = nil
         summaryTask = Task {
@@ -392,6 +469,15 @@ struct ReaderDetailView: View {
                 if item.origin == .library { try await appState.promoteLibraryItemToComposer(itemId: item.itemID) }
                 else { try await appState.promoteArticleToComposer(articleId: item.itemID) }
             } catch { operationError = error.localizedDescription }
+        }
+    }
+    private func quote() {
+        let selection = appState.readerSelection
+        guard activeTab == .article, !selection.isEmpty else { return }
+        operationError = nil
+        Task {
+            do { try await appState.quoteToDraft(item: item, selection: selection) }
+            catch { operationError = error.localizedDescription }
         }
     }
     private func copy(_ text: String) {
@@ -448,7 +534,7 @@ private struct ReaderSummarySection: View {
                     .textSelection(.enabled)
             }
             if item.summaryFull == nil && !isSummarizing {
-                Button("Generate Summary", systemImage: "sparkles", action: onGenerate).buttonStyle(.bordered)
+                Button("Generate Summary", systemImage: FeatureSymbol.summarize, action: onGenerate).buttonStyle(.bordered)
             }
             if !item.keyPoints.isEmpty {
                 ReaderKeyPointsSection(keyPoints: item.keyPoints, fontSize: fontSize,

@@ -455,6 +455,8 @@ struct ArticleGroup: Identifiable, Sendable {
     let id: String
     let title: String  // "Today", "Yesterday", "AI & Technology", etc.
     let articles: [Article]
+    /// Story-thread roles by article id, when View > Group by Story is on.
+    var storyRoles: [Int: StoryRole] = [:]
 }
 
 /// How to group articles in the list view
@@ -483,7 +485,7 @@ enum GroupByMode: String, CaseIterable, Sendable {
         switch self {
         case .date: return "calendar"
         case .feed: return "newspaper"
-        case .topic: return "sparkles"
+        case .topic: return FeatureSymbol.topics
         }
     }
 }

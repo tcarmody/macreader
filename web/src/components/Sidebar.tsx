@@ -4,7 +4,7 @@ import {
   BookMarked,
   Clock,
   Inbox,
-  Sparkles,
+  Text,
   Star,
   Library,
   Settings,
@@ -170,7 +170,7 @@ export function Sidebar({ onOpenSettings, onAddFeed, onManageFeeds, onOpenHelp }
     { filter: 'unread', label: 'Unread', icon: Newspaper, count: stats?.unread_articles, unread: true },
     { filter: 'today', label: 'Today', icon: Clock },
     { filter: 'bookmarked', label: 'Saved', icon: BookMarked },
-    { filter: 'summarized', label: 'Summarized', icon: Sparkles },
+    { filter: 'summarized', label: 'Summarized', icon: Text },
   ]
 
   const isFilterSelected = (filter: FilterType) => {
@@ -729,7 +729,7 @@ export function Sidebar({ onOpenSettings, onAddFeed, onManageFeeds, onOpenHelp }
                   : "hover:bg-muted text-muted-foreground hover:text-foreground"
               )}
             >
-              <Sparkles className="h-4 w-4" />
+              <Text className="h-4 w-4" />
               <span>Summarized</span>
             </button>
           </div>

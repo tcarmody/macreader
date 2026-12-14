@@ -7,7 +7,7 @@ import {
   Link2,
   Upload,
   Plus,
-  Sparkles,
+  Text,
   Loader2,
   ExternalLink,
   Trash2,
@@ -259,7 +259,7 @@ export function LibraryList() {
                           <BookMarked className="h-3 w-3 text-amber-500 ml-auto" />
                         )}
                         {item.summary_short && (
-                          <Sparkles className="h-3 w-3 text-purple-500" />
+                          <Text className="h-3 w-3 text-purple-500" />
                         )}
                       </div>
                     </div>
@@ -443,7 +443,7 @@ export function LibraryItemDetail() {
           {summarize.isPending ? (
             <Loader2 className="h-4 w-4 mr-1 animate-spin" />
           ) : (
-            <Sparkles className={cn('h-4 w-4 mr-1', hasSummary && 'text-purple-500')} />
+            <Text className={cn('h-4 w-4 mr-1', hasSummary && 'text-purple-500')} />
           )}
           {hasSummary ? 'Summarized' : 'Summarize'}
         </Button>
@@ -583,7 +583,7 @@ export function LibraryItemDetail() {
           {item.summary_full && (
             <section className="mb-8 p-4 bg-purple-500/5 border border-purple-500/20 rounded-lg">
               <div className="flex items-center gap-2 mb-3">
-                <Sparkles className="h-4 w-4 text-purple-500" />
+                <Text className="h-4 w-4 text-purple-500" />
                 <span className="font-semibold text-purple-700 dark:text-purple-300">
                   AI Summary
                 </span>

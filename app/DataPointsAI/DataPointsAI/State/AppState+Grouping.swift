@@ -13,6 +13,43 @@ extension AppState {
         }
     }
 
+    // MARK: Story threads
+
+    func setGroupByStory(_ isOn: Bool) async {
+        groupByStory = isOn
+        if isOn { await loadStoryThreads() }
+    }
+
+    /// Fetches the last week's story groups, two days at a time, when Group
+    /// by Story is on. A failure leaves the list ungrouped and says why.
+    func loadStoryThreads() async {
+        guard groupByStory else { return }
+        do {
+            var stories: [[Int]] = []
+            for window in StoryThreads.windows(endingAt: Date()) {
+                let groups = try await apiClient.getStoryGroups(since: window.since, until: window.until)
+                stories += groups.map { $0.members.map(\.id) }
+            }
+            storyThreads = StoryThreads(stories: stories)
+            expandedStories = []
+        } catch {
+            storyThreads = StoryThreads()
+            self.error = "Couldn’t group articles by story. \(error.localizedDescription)"
+        }
+    }
+
+    func toggleStory(_ story: Int) {
+        if expandedStories.contains(story) { expandedStories.remove(story) } else { expandedStories.insert(story) }
+    }
+
+    func expandAllStories() {
+        expandedStories = Set(storyThreads.storyOf.values)
+    }
+
+    func collapseAllStories() {
+        expandedStories = []
+    }
+
     func loadGroupedArticles() async {
         guard groupByMode != .date else { return }
 

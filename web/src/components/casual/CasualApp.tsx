@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Sparkles, User, Eye } from 'lucide-react'
+import { Rss, User, Eye } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/app-store'
 import { useAuthStatus } from '@/hooks/use-queries'
@@ -34,7 +34,7 @@ export function CasualApp() {
 
   const brand = (
     <div className="flex items-center gap-2 font-semibold">
-      <Sparkles className="h-5 w-5 text-primary" />
+      <Rss className="h-5 w-5 text-primary" />
       <span>Data Points</span>
     </div>
   )

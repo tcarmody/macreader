@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookOpen, Clock, Bookmark, Sparkles, BarChart2, AlertCircle } from 'lucide-react'
+import { BookOpen, Clock, Bookmark, Text, BarChart2, AlertCircle } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -182,7 +182,7 @@ export function StatsView() {
                 label="AI Summaries"
                 value={stats.summarization.summarized_articles.toString()}
                 sub={`${Math.round(stats.summarization.summarization_rate * 100)}% of articles`}
-                icon={Sparkles}
+                icon={Text}
               />
             </div>
 

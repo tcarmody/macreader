@@ -102,6 +102,13 @@ class AppState: ObservableObject {
     @Published var showQuickOpen: Bool = false
     @Published var showFeedManager: Bool = false
     @Published var groupByMode: GroupByMode = .date
+    /// View > Group by Story: same-event articles fold into one thread. Off
+    /// by default; the list stays chronological either way.
+    @Published var groupByStory: Bool = UserDefaults.standard.bool(forKey: "list.groupByStory") {
+        didSet { UserDefaults.standard.set(groupByStory, forKey: "list.groupByStory") }
+    }
+    @Published var storyThreads = StoryThreads()
+    @Published var expandedStories: Set<Int> = []
     @Published var sortOption: ArticleSortOption = .newestFirst
     @Published var isClusteringLoading: Bool = false
     @Published var readerModeEnabled: Bool = false
@@ -115,6 +122,13 @@ class AppState: ObservableObject {
     // directly on a specific tab (e.g. Chat, Related, AI Summary).
     @Published var pendingDetailTab: DetailTab?
     @Published var pendingReaderCommand: ReaderCommand?
+    /// The reader's inspector (Summary, Related, Ask beside the article).
+    @Published var inspectorVisible: Bool = UserDefaults.standard.bool(forKey: "reader.inspectorVisible") {
+        didSet { UserDefaults.standard.set(inspectorVisible, forKey: "reader.inspectorVisible") }
+    }
+    /// The text selected in the reader's article, "" when there is none.
+    /// Quote to Draft reads it; the Reader menu enables on it.
+    @Published var readerSelection: String = ""
 
     var activeReaderItem: ReaderItem? {
         if showLibrary { return selectedLibraryItemDetail.map(ReaderItem.init(libraryItem:)) }
@@ -222,12 +236,20 @@ class AppState: ObservableObject {
 
         if groupByMode != .date && !serverGroupedArticles.isEmpty {
             return serverGroupedArticles.map { group in
-                ArticleGroup(id: group.id, title: group.title, articles: sortArticles(group.articles))
+                threaded(ArticleGroup(id: group.id, title: group.title, articles: sortArticles(group.articles)))
             }
         }
         return groupArticlesByDate(filteredArticles).map { group in
-            ArticleGroup(id: group.id, title: group.title, articles: sortArticles(group.articles))
+            threaded(ArticleGroup(id: group.id, title: group.title, articles: sortArticles(group.articles)))
         }
+    }
+
+    /// With Group by Story on, folds a section's same-story articles into
+    /// threads. Otherwise the section is returned as it is.
+    private func threaded(_ group: ArticleGroup) -> ArticleGroup {
+        guard groupByStory, !storyThreads.isEmpty else { return group }
+        let arranged = storyThreads.arrange(group.articles, id: \.id, expanded: expandedStories)
+        return ArticleGroup(id: group.id, title: group.title, articles: arranged.items, storyRoles: arranged.roles)
     }
 
     private func sortArticles(_ articles: [Article]) -> [Article] {

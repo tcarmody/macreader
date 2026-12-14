@@ -37,25 +37,36 @@ struct ArticleListView: View {
             try? await appState.refreshFeeds()
         }
         .toolbar {
-            ToolbarItemGroup(placement: .principal) {
-                Picker("Group By", selection: Binding(
-                    get: { appState.groupByMode },
-                    set: { newMode in
-                        Task {
-                            await appState.setGroupByMode(newMode)
+            ToolbarItem(placement: .principal) {
+                // Grouping and sort in one control rather than three segments
+                // and a menu; both are also in the View menu.
+                Menu {
+                    Picker("Group By", selection: Binding(
+                        get: { appState.groupByMode },
+                        set: { newMode in Task { await appState.setGroupByMode(newMode) } }
+                    )) {
+                        ForEach(GroupByMode.allCases, id: \.self) { mode in
+                            Label(mode.label, systemImage: mode.iconName).tag(mode)
                         }
                     }
-                )) {
-                    ForEach(GroupByMode.allCases, id: \.self) { mode in
-                        Label(mode.label, systemImage: mode.iconName).tag(mode)
+                    .pickerStyle(.inline)
+                    Divider()
+                    Picker("Sort", selection: $appState.sortOption) {
+                        ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                            Text(option.label).tag(option)
+                        }
                     }
+                    .pickerStyle(.inline)
+                } label: {
+                    Label("Group by \(appState.groupByMode.label)", systemImage: appState.groupByMode.iconName)
                 }
-                .pickerStyle(.segmented)
-                .helpLabel("Group articles by \(appState.groupByMode.label)")
+                .helpLabel("Group by \(appState.groupByMode.label), sort \(appState.sortOption.label)")
             }
 
             ToolbarItemGroup {
-                if !appState.selectedArticleIds.isEmpty {
+                // Bulk actions only for a real multi-selection; one selected
+                // article has the reader's own toolbar.
+                if appState.selectedArticleIds.count > 1 {
                     selectionToolbar
                 }
 
@@ -86,17 +97,15 @@ struct ArticleListView: View {
                     .helpLabel(alreadySaved ? "Search already pinned" : "Pin this search")
                 }
 
-                // Sort menu
-                Menu {
-                    Picker("Sort", selection: $appState.sortOption) {
-                        ForEach(ArticleSortOption.allCases, id: \.self) { option in
-                            Text(option.label).tag(option)
-                        }
-                    }
+                // The list's verb: Next Unread (BLUESKY.md). Refresh is on the
+                // sidebar's toolbar.
+                Button {
+                    appState.navigateToNextUnread()
                 } label: {
-                    Label("Sort", systemImage: "arrow.up.arrow.down.circle")
+                    Label("Next Unread", systemImage: "chevron.down.circle")
                 }
-                .helpLabel("Sort: \(appState.sortOption.label)")
+                .disabled(!appState.hasNextUnread)
+                .helpLabel("Next Unread (⌥⌘])")
 
                 // More actions menu
                 Menu {
@@ -179,7 +188,8 @@ struct ArticleListView: View {
                         ForEach(group.articles) { article in
                             ArticleRow(
                                 article: article,
-                                isMultiSelected: appState.selectedArticleIds.contains(article.id)
+                                isMultiSelected: appState.selectedArticleIds.contains(article.id),
+                                storyRole: group.storyRoles[article.id]
                             )
                             .tag(article.id)
                             .id(article.id)
@@ -372,9 +382,13 @@ struct EmptyArticlesView: View {
         case .bookmarked:
             NoBookmarksIllustration()
         case .featured:
-            SparklesIllustration()
-        case .summarized, .unsummarized, .topic:
-            SparklesIllustration()
+            FeatureIllustration(systemName: "star")
+        case .summarized:
+            FeatureIllustration(systemName: FeatureSymbol.summarize)
+        case .unsummarized:
+            FeatureIllustration(systemName: FeatureSymbol.unsummarized)
+        case .topic:
+            FeatureIllustration(systemName: FeatureSymbol.topics)
         case .feed, .savedSearch, .library:
             NoArticlesIllustration()
         }
@@ -586,33 +600,19 @@ struct NoBookmarksIllustration: View {
     }
 }
 
-/// Illustration for summarized/unsummarized states - sparkles
-struct SparklesIllustration: View {
+/// Illustration for the featured, summarized, unsummarized and topic
+/// empty states: the filter's own symbol on a quiet disc.
+struct FeatureIllustration: View {
+    let systemName: String
+
     var body: some View {
         ZStack {
             Circle()
-                .fill(Color.purple.opacity(0.1))
+                .fill(Color.secondary.opacity(0.1))
 
-            // Large sparkle
-            Image(systemName: "sparkle")
-                .font(.system(size: 40))
-                .foregroundStyle(.purple.opacity(0.6))
-
-            // Small sparkles around
-            Image(systemName: "sparkle")
-                .font(.system(size: 16))
-                .foregroundStyle(.purple.opacity(0.4))
-                .offset(x: 30, y: -20)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 12))
-                .foregroundStyle(.purple.opacity(0.3))
-                .offset(x: -25, y: 25)
-
-            Image(systemName: "sparkle")
-                .font(.system(size: 14))
-                .foregroundStyle(.purple.opacity(0.35))
-                .offset(x: -30, y: -15)
+            Image(systemName: systemName)
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -646,7 +646,7 @@ struct GroupSectionHeader: View {
         case .feed:
             return "newspaper.fill"
         case .topic:
-            return "sparkles"
+            return FeatureSymbol.topics
         }
     }
 

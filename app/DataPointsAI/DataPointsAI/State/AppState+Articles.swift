@@ -272,7 +272,8 @@ extension AppState {
 
     /// Send an article to the Composer research workbench. Updates the local
     /// article cache so the "In Composer" state is reflected immediately.
-    func promoteArticleToComposer(articleId: Int) async throws {
+    @discardableResult
+    func promoteArticleToComposer(articleId: Int) async throws -> APIClient.PromoteToComposerResponse {
         let response = try await apiClient.promoteToComposer(articleId: articleId)
         let now = ISO8601DateFormatter().string(from: Date())
         if selectedArticleDetail?.id == articleId {
@@ -282,6 +283,84 @@ extension AppState {
             articles[index].promotedToComposer = now
         }
         composerHandoff = ComposerHandoff(response: response)
+        return response
+    }
+
+    /// Applies one of the View menu's layouts. Quoting and Writing also ask
+    /// Composer for its draft window; Writing switches to it.
+    func apply(_ layout: ReaderLayout) {
+        switch layout {
+        case .reading:
+            readerModeEnabled = false
+            sidebarVisible = true
+        case .quoting:
+            readerModeEnabled = true
+            openInComposer(layout.draftWindowLink, activating: false)
+        case .writing:
+            openInComposer(layout.draftWindowLink, activating: true)
+        }
+        tileMainWindow(for: layout)
+    }
+
+    /// Quoting and Writing tile the two apps: this window takes the left of
+    /// the screen and Composer's draft window the rest.
+    private func tileMainWindow(for layout: ReaderLayout) {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
+              let visible = (window.screen ?? NSScreen.main)?.visibleFrame,
+              let frame = layout.readerFrame(in: visible)
+        else { return }
+        window.setFrame(frame, display: true, animate: true)
+    }
+
+    /// Hands a `composer://` link to Composer, preferring a copy that is
+    /// already open over whichever one LaunchServices would pick. Returns
+    /// whether Composer took it.
+    @discardableResult
+    func openInComposer(_ link: URL?, activating: Bool) -> Task<Bool, Never> {
+        Task {
+            guard let link else { return false }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = activating
+            let running = NSRunningApplication
+                .runningApplications(withBundleIdentifier: ComposerQuoteLink.composerBundleID)
+                .first?.bundleURL
+            return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                if let running {
+                    NSWorkspace.shared.open([link], withApplicationAt: running, configuration: configuration) { _, error in
+                        continuation.resume(returning: error == nil)
+                    }
+                } else {
+                    NSWorkspace.shared.open(link, configuration: configuration) { _, error in
+                        continuation.resume(returning: error == nil)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Quote to Draft: sends the selected passage to Composer, which appends
+    /// it to its current draft as a blockquote cited to this article.
+    ///
+    /// The passage travels as a `composer://quote` link, not through the
+    /// backend: drafts are written only by the Composer on this Mac (its
+    /// cloud copy is read-only), and that is the app the link reaches.
+    /// The article is sent to Composer first so the draft can list it as a
+    /// source; the quote still goes, cited by its link, if that fails.
+    func quoteToDraft(item: ReaderItem, selection: String) async throws {
+        let sent: APIClient.PromoteToComposerResponse?
+        if item.origin == .library {
+            sent = try? await promoteLibraryItemToComposer(itemId: item.itemID)
+        } else {
+            sent = try? await promoteArticleToComposer(articleId: item.itemID)
+        }
+        composerHandoff = nil
+        guard let link = ComposerQuoteLink.url(
+            text: selection, articleURL: item.url, title: item.title, composerItemID: sent?.composerId
+        ) else { return }
+        // Composer takes the quote in the background; the reader keeps focus.
+        let opened = await openInComposer(link, activating: false).value
+        guard opened else { throw ComposerQuoteLink.Failure.composerUnavailable }
+        composerHandoff = .quote
     }
 
     // MARK: - Bulk Article Actions
@@ -475,6 +554,23 @@ extension AppState {
                 await loadArticleDetail(for: article)
             }
         }
+    }
+
+    /// Selects the next unread article after the selection, wrapping to the
+    /// top of the list. Does nothing when everything shown is read.
+    func navigateToNextUnread() {
+        guard !showLibrary else { return }
+        let all = groupedArticles.flatMap { $0.articles }
+        let start = (all.firstIndex { $0.id == selectedArticle?.id } ?? -1) + 1
+        guard let next = (all[start...] + all[..<start]).first(where: { !$0.isRead }) else { return }
+        selectedArticle = next
+        selectedArticleIds = [next.id]
+        Task { await loadArticleDetail(for: next) }
+    }
+
+    /// Whether the list shows an unread article other than the selection.
+    var hasNextUnread: Bool {
+        !showLibrary && groupedArticles.contains { $0.articles.contains { !$0.isRead && $0.id != selectedArticle?.id } }
     }
 
     // MARK: - Copy & Share Operations

@@ -100,7 +100,7 @@ struct SettingsView: View {
                 llmProvider: $llmProvider,
                 defaultModel: $defaultModel
             )
-            .tabItem { Label("AI", systemImage: "sparkles") }
+            .tabItem { Label("AI", systemImage: FeatureSymbol.modelSettings) }
 
             NewsletterSettingsView()
                 .tabItem { Label("Newsletters", systemImage: "envelope") }

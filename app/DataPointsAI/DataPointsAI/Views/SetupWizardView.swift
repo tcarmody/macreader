@@ -89,7 +89,7 @@ struct SetupWizardView: View {
         VStack(spacing: 24) {
             Spacer()
 
-            Image(systemName: "sparkles")
+            Image(systemName: "newspaper")
                 .font(.system(size: 60))
                 .foregroundStyle(.blue)
 

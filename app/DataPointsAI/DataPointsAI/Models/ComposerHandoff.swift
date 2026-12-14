@@ -8,9 +8,19 @@ struct ComposerHandoff: Identifiable, Equatable {
     /// `composer://item/<id>`; Composer opens the item when it receives it.
     let url: URL?
 
+    /// Set for a quote: the confirmation says so and offers no link, since
+    /// the passage went to whichever draft Composer has open.
+    var isQuote = false
+
     init(alreadyExisted: Bool, url: URL?) {
         self.alreadyExisted = alreadyExisted
         self.url = url
+    }
+
+    static var quote: ComposerHandoff {
+        var handoff = ComposerHandoff(alreadyExisted: false, url: nil)
+        handoff.isQuote = true
+        return handoff
     }
 
     init(response: APIClient.PromoteToComposerResponse) {
@@ -18,6 +28,7 @@ struct ComposerHandoff: Identifiable, Equatable {
     }
 
     var message: String {
-        alreadyExisted ? "Already in Composer" : "Sent to Composer"
+        if isQuote { return "Quoted to Draft" }
+        return alreadyExisted ? "Already in Composer" : "Sent to Composer"
     }
 }

@@ -109,9 +109,9 @@ final class ReaderInteractionTests: XCTestCase {
         let library = ReaderItem(libraryItem: makeLibraryItem(content: "text"))
         XCTAssertEqual(ReaderAction.sections(for: feed).map { $0.map(\.id) },
                        [["extract", "extract-session", "login"],
-                        ["summarize", "find-related", "promote"]])
+                        ["summarize", "find-related", "quote", "promote"]])
         XCTAssertEqual(ReaderAction.sections(for: library).map { $0.map(\.id) },
-                       [["summarize", "find-related", "promote"], ["delete"]])
+                       [["summarize", "find-related", "quote", "promote"], ["delete"]])
         XCTAssertTrue(ReaderAction.sections(for: nil).isEmpty)
     }
 
@@ -119,7 +119,7 @@ final class ReaderInteractionTests: XCTestCase {
     /// ranges, and must not collide with bindings other menus already own.
     func testReaderChordsAreDistinctAndAvoidTakenBindings() {
         let chords = ReaderAction.all.compactMap(\.shortcut)
-        XCTAssertEqual(chords.count, 4, "Summarize and Delete defer to their owning menus")
+        XCTAssertEqual(chords.count, 5, "Summarize and Delete defer to their owning menus")
         XCTAssertEqual(Set(chords).count, chords.count, "Reader chords collide with each other")
 
         let taken: Set<KeyboardShortcut> = [
