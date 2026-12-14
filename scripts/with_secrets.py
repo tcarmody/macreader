@@ -14,6 +14,8 @@ by RAILWAY_DEV_ENVIRONMENT (default "development"). It never falls back to
 production: if that environment doesn't exist, it's treated like Railway
 being unavailable.
 
+Empty values in Railway are skipped, so they don't hide a value in .env.
+
 Precedence, highest first:
   1. variables already in the environment (shell exports, the Mac app's
      Keychain keys)
@@ -99,7 +101,7 @@ def merge(env: dict[str, str], railway: dict[str, str]) -> tuple[dict[str, str],
     merged = dict(env)
     taken = []
     for key, value in sorted(railway.items()):
-        if key.startswith("RAILWAY_") or key in LOCAL_ONLY or key in env:
+        if key.startswith("RAILWAY_") or key in LOCAL_ONLY or key in env or not value:
             continue
         merged[key] = value
         taken.append(key)

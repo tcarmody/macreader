@@ -39,6 +39,7 @@ def test_merge_keeps_existing_values_and_skips_cloud_settings():
         "PORT": "8080",
         "DB_PATH": "/data/articles.db",
         "RAILWAY_ENVIRONMENT": "development",
+        "EXA_API_KEY": "",
     }
     merged, taken = ws.merge(env, railway)
     assert merged["ANTHROPIC_API_KEY"] == "from-keychain"
@@ -46,6 +47,7 @@ def test_merge_keeps_existing_values_and_skips_cloud_settings():
     assert merged["GOOGLE_CLIENT_SECRET"] == "secret"
     assert "PORT" not in merged and "DB_PATH" not in merged
     assert "RAILWAY_ENVIRONMENT" not in merged
+    assert "EXA_API_KEY" not in merged  # empty: leave it to .env
     assert taken == ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]
 
 
