@@ -215,6 +215,10 @@ struct RSSReaderApp: App {
 
                 Divider()
 
+                layoutCommands
+
+                Divider()
+
                 textSizeCommands
             }
 
@@ -594,6 +598,16 @@ struct RSSReaderApp: App {
     }
 
     // MARK: - OPML Export
+
+    /// View > Reading, Quoting and Writing Layout (BLUESKY.md): three
+    /// arrangements, not modes. ⌥⌘1 to ⌥⌘3, because ⌘1 to ⌘4 pick a filter.
+    @ViewBuilder
+    private var layoutCommands: some View {
+        ForEach(ReaderLayout.allCases) { layout in
+            Button(layout.title) { appState.apply(layout) }
+                .keyboardShortcut(layout.key, modifiers: [.command, .option])
+        }
+    }
 
     /// Text size, per pane (datapoints-common docs/UI-LANGUAGE.md, D3). The
     /// shortcuts act on the pane last focused or clicked; the submenu reaches

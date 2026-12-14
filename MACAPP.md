@@ -54,7 +54,14 @@ Taken chords worth knowing before adding one:
 ⇧⌘E Export OPML     ⇧⌘R Refresh      ⇧⌘S Summarize    ⌘R Mark as Read
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
 ⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
+⌥⌘1 Reading Layout  ⌥⌘2 Quoting Layout     ⌥⌘3 Writing Layout
 ```
+
+The three layouts (View menu, `ReaderLayout`) are arrangements, not
+modes. Reading shows the sidebar, list and reader. Quoting leaves the
+reader alone and asks Composer for its draft window (`composer://draft`,
+without switching apps) so the two can be tiled. Writing switches to that
+window. The draft is Composer's; this app has no draft pane.
 
 That file also documents the vim-style single-key navigation set
 (`j`/`k`/`n`/`o`/`r`/`u`/`s`/`b`/`g g`/`G`/`/`/`A`/`;`/`'`/`f`).

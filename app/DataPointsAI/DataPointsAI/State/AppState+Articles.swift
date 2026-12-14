@@ -286,6 +286,47 @@ extension AppState {
         return response
     }
 
+    /// Applies one of the View menu's layouts. Quoting and Writing also ask
+    /// Composer for its draft window; Writing switches to it.
+    func apply(_ layout: ReaderLayout) {
+        switch layout {
+        case .reading:
+            readerModeEnabled = false
+            sidebarVisible = true
+        case .quoting:
+            readerModeEnabled = true
+            openInComposer(ReaderLayout.draftWindowLink, activating: false)
+        case .writing:
+            openInComposer(ReaderLayout.draftWindowLink, activating: true)
+        }
+    }
+
+    /// Hands a `composer://` link to Composer, preferring a copy that is
+    /// already open over whichever one LaunchServices would pick. Returns
+    /// whether Composer took it.
+    @discardableResult
+    func openInComposer(_ link: URL?, activating: Bool) -> Task<Bool, Never> {
+        Task {
+            guard let link else { return false }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = activating
+            let running = NSRunningApplication
+                .runningApplications(withBundleIdentifier: ComposerQuoteLink.composerBundleID)
+                .first?.bundleURL
+            return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                if let running {
+                    NSWorkspace.shared.open([link], withApplicationAt: running, configuration: configuration) { _, error in
+                        continuation.resume(returning: error == nil)
+                    }
+                } else {
+                    NSWorkspace.shared.open(link, configuration: configuration) { _, error in
+                        continuation.resume(returning: error == nil)
+                    }
+                }
+            }
+        }
+    }
+
     /// Quote to Draft: sends the selected passage to Composer, which appends
     /// it to its current draft as a blockquote cited to this article.
     ///
@@ -306,24 +347,7 @@ extension AppState {
             text: selection, articleURL: item.url, title: item.title, composerItemID: sent?.composerId
         ) else { return }
         // Composer takes the quote in the background; the reader keeps focus.
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = false
-        // A Composer that is already open gets the quote, whichever copy
-        // LaunchServices would otherwise pick for composer:// links.
-        let running = NSRunningApplication
-            .runningApplications(withBundleIdentifier: ComposerQuoteLink.composerBundleID)
-            .first?.bundleURL
-        let opened = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            if let running {
-                NSWorkspace.shared.open([link], withApplicationAt: running, configuration: configuration) { _, error in
-                    continuation.resume(returning: error == nil)
-                }
-            } else {
-                NSWorkspace.shared.open(link, configuration: configuration) { _, error in
-                    continuation.resume(returning: error == nil)
-                }
-            }
-        }
+        let opened = await openInComposer(link, activating: false).value
         guard opened else { throw ComposerQuoteLink.Failure.composerUnavailable }
         composerHandoff = .quote
     }
