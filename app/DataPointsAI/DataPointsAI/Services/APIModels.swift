@@ -172,6 +172,16 @@ extension APIClient {
         let count: Int
     }
 
+    /// One group from `GET /digest/story-groups`; only the member ids are used.
+    struct StoryGroupResponse: Codable, Sendable {
+        struct Member: Codable, Sendable {
+            let id: Int
+        }
+
+        let id: Int
+        let members: [Member]
+    }
+
     struct PromoteToComposerResponse: Codable, Sendable {
         let success: Bool
         let composerId: String

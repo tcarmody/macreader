@@ -98,6 +98,11 @@ final class APIClient {
         return try await get(path: "/articles/\(id)")
     }
 
+    /// Same-event article groups from the last 48 hours.
+    func getStoryGroups() async throws -> [StoryGroupResponse] {
+        try await get(path: "/digest/story-groups")
+    }
+
     func getGroupedArticles(
         groupBy: String,
         unreadOnly: Bool = false,

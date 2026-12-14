@@ -55,13 +55,21 @@ Taken chords worth knowing before adding one:
 ⌥⌘E Extract         ⌥⇧⌘E Extract with session
 ⌥⌘R Find Related    ⇧⌘P Send to Composer   ⇧⌘' Quote to Draft
 ⌥⌘1 Reading Layout  ⌥⌘2 Quoting Layout     ⌥⌘3 Writing Layout
-⌥⌘I Show Inspector
+⌥⌘I Show Inspector   ⌃⌘G Group by Story
 ```
 
 The inspector (`.inspector` on the reader, View > Show Inspector, and a
 `sidebar.right` toolbar button) shows Summary, Related or Ask beside the
 article. It doesn't replace the reader's own sections, and it keeps the
 system look: no article theme.
+
+View > Group by Story (off by default) folds same-event articles into
+one row, the way Mail shows a conversation: the newest article in the
+section leads, with a count and a chevron that lists the rest under it.
+The lead is a real article with its own headline; the generated story
+label is never shown. Groups come from `GET /digest/story-groups` (the
+last 48 hours), so older articles stay ungrouped. `StoryThreads` does the
+arranging; j/k and the arrow keys skip a collapsed story's hidden rows.
 
 The three layouts (View menu, `ReaderLayout`) are arrangements, not
 modes. Reading shows the sidebar, list and reader. Quoting leaves the

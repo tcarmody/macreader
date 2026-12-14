@@ -179,7 +179,8 @@ struct ArticleListView: View {
                         ForEach(group.articles) { article in
                             ArticleRow(
                                 article: article,
-                                isMultiSelected: appState.selectedArticleIds.contains(article.id)
+                                isMultiSelected: appState.selectedArticleIds.contains(article.id),
+                                storyRole: group.storyRoles[article.id]
                             )
                             .tag(article.id)
                             .id(article.id)

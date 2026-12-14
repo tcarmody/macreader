@@ -28,6 +28,9 @@ struct RSSReaderApp: App {
                         // Start newsletter watcher if auto-import is enabled
                         await NewsletterWatcherService.shared.startWatchingIfEnabled()
 
+                        // Story threads, if View > Group by Story was left on
+                        await appState.loadStoryThreads()
+
                         // Check if we need to show the setup wizard (no API keys configured)
                         if !hasCheckedForAPIKey {
                             hasCheckedForAPIKey = true
@@ -179,6 +182,8 @@ struct RSSReaderApp: App {
                     }
                 }
                 .pickerStyle(.inline)
+
+                storyCommands
 
                 Divider()
 
@@ -604,6 +609,21 @@ struct RSSReaderApp: App {
     }
 
     // MARK: - OPML Export
+
+    /// View > Group by Story: same-event articles fold into one row with a
+    /// count and a disclosure chevron. Off by default.
+    @ViewBuilder
+    private var storyCommands: some View {
+        Toggle("Group by Story", isOn: Binding(
+            get: { appState.groupByStory },
+            set: { isOn in Task { await appState.setGroupByStory(isOn) } }
+        ))
+        .keyboardShortcut("g", modifiers: [.command, .control])
+        Button("Expand All Stories") { appState.expandAllStories() }
+            .disabled(!appState.groupByStory || appState.storyThreads.isEmpty)
+        Button("Collapse All Stories") { appState.collapseAllStories() }
+            .disabled(!appState.groupByStory || appState.expandedStories.isEmpty)
+    }
 
     /// View > Reading, Quoting and Writing Layout (BLUESKY.md): three
     /// arrangements, not modes. ⌥⌘1 to ⌥⌘3, because ⌘1 to ⌘4 pick a filter.
