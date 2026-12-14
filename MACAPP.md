@@ -85,10 +85,11 @@ last 48 hours), so older articles stay ungrouped. `StoryThreads` does the
 arranging; j/k and the arrow keys skip a collapsed story's hidden rows.
 
 The three layouts (View menu, `ReaderLayout`) are arrangements, not
-modes. Reading shows the sidebar, list and reader. Quoting leaves the
-reader alone and asks Composer for its draft window (`composer://draft`,
-without switching apps) so the two can be tiled. Writing switches to that
-window. The draft is Composer's; this app has no draft pane.
+modes. Reading shows the sidebar, list and reader. Quoting tiles the two apps
+at half each: this window moves to the left of the screen and Composer
+opens its draft window on the right (`composer://draft?tile=half`,
+without switching apps). Writing does the same at a third and two thirds
+and switches to the draft. The draft is Composer's; this app has no draft pane.
 
 That file also documents the vim-style single-key navigation set
 (`j`/`k`/`n`/`o`/`r`/`u`/`s`/`b`/`g g`/`G`/`/`/`A`/`;`/`'`/`f`).

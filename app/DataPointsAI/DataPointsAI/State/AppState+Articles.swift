@@ -295,10 +295,21 @@ extension AppState {
             sidebarVisible = true
         case .quoting:
             readerModeEnabled = true
-            openInComposer(ReaderLayout.draftWindowLink, activating: false)
+            openInComposer(layout.draftWindowLink, activating: false)
         case .writing:
-            openInComposer(ReaderLayout.draftWindowLink, activating: true)
+            openInComposer(layout.draftWindowLink, activating: true)
         }
+        tileMainWindow(for: layout)
+    }
+
+    /// Quoting and Writing tile the two apps: this window takes the left of
+    /// the screen and Composer's draft window the rest.
+    private func tileMainWindow(for layout: ReaderLayout) {
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
+              let visible = (window.screen ?? NSScreen.main)?.visibleFrame,
+              let frame = layout.readerFrame(in: visible)
+        else { return }
+        window.setFrame(frame, display: true, animate: true)
     }
 
     /// Hands a `composer://` link to Composer, preferring a copy that is
