@@ -62,7 +62,7 @@ struct FeedListView: View {
                                 } label: {
                                     HStack {
                                         Image(systemName: "pin.fill")
-                                            .foregroundStyle(.blue)
+                                            .foregroundStyle(.secondary)
                                             .font(.caption)
                                         Text(saved.name)
                                             .lineLimit(1)
@@ -122,7 +122,7 @@ struct FeedListView: View {
                             } label: {
                                 HStack {
                                     Image(systemName: "tag.fill")
-                                        .foregroundStyle(.purple)
+                                        .foregroundStyle(.secondary)
                                         .font(.caption)
                                     Text(topic.label)
                                         .lineLimit(1)

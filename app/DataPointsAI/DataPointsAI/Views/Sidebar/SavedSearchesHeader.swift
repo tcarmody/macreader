@@ -14,7 +14,7 @@ struct SavedSearchesHeader: View {
                     .frame(width: 12)
 
                 Image(systemName: "pin.fill")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(.secondary)
 
                 Text("Pinned Searches")
                     .font(.headline)

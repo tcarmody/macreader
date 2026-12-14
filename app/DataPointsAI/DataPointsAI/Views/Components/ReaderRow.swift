@@ -13,6 +13,7 @@ struct ReaderRow: View {
     var hasSummary = false
     var hasRelated = false
     var hasChat = false
+    var isInComposer = false
     @EnvironmentObject private var appState: AppState
     @State private var isPreviewPresented = false
     @State private var hoverTask: Task<Void, Never>?
@@ -58,7 +59,8 @@ struct ReaderRow: View {
                     if isBookmarked { Image(systemName: "bookmark.fill").help("Bookmarked") }
                     if hasSummary { Image(systemName: "sparkles").help("Summary available") }
                     if hasRelated { Image(systemName: "link").help("Related articles available") }
-                    if hasChat { Image(systemName: "bubble.left").help("Chat history") }
+                    if hasChat { Image(systemName: "bubble.left").help("Has an Ask conversation") }
+                    if isInComposer { Image(systemName: "paperplane").help("In Composer") }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -109,6 +111,7 @@ struct ReaderRow: View {
         .accessibilityLabel([title, source, time, isRead ? "Read" : "Unread",
                              isBookmarked ? "Bookmarked" : nil, isFeatured ? "Featured" : nil,
                              hasSummary ? "Summary available" : nil, hasRelated ? "Related articles available" : nil,
-                             hasChat ? "Chat history" : nil].compactMap { $0 }.joined(separator: ", "))
+                             hasChat ? "Has an Ask conversation" : nil,
+                             isInComposer ? "In Composer" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 }

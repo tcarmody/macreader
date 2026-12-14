@@ -157,6 +157,11 @@ def test_promote_route_success_marks_db_and_returns_ids(
     detail = test_client.get(f"/articles/{article_id}").json()
     assert detail["promoted_to_composer"] is not None
 
+    # The list carries it too, so rows can show the article is in Composer.
+    listed = test_client.get("/articles").json()
+    row = next(a for a in listed if a["id"] == article_id)
+    assert row["promoted_to_composer"] is not None
+
 
 # --- Shared ingest contract (dpcommon.ingest) --------------------------------
 

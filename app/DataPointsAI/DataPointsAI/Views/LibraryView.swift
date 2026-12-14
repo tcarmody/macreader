@@ -217,7 +217,7 @@ struct LibraryView: View {
                     if appState.selectedLibraryItemDetail?.id == item.id { appState.pendingDetailTab = .ai }
                 }
             }
-            Button("Chat with Item", systemImage: "bubble.left.and.bubble.right") {
+            Button("Ask About Item", systemImage: "bubble.left.and.bubble.right") {
                 Task {
                     await appState.loadLibraryItemDetail(for: item)
                     if appState.selectedLibraryItemDetail?.id == item.id { appState.pendingDetailTab = .chat }

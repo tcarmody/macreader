@@ -8,6 +8,20 @@ final class ReaderInteractionTests: XCTestCase {
         XCTAssertEqual(DetailTab.allCases.map(\.rawValue), ["Content", "Summary", "Related", "Chat"])
     }
 
+    func testChatTabIsLabelledAskButKeepsItsStoredValue() {
+        // Raw values are persisted by ReaderPositionStore; only the label changes.
+        XCTAssertEqual(DetailTab.allCases.map(\.title), ["Content", "Summary", "Related", "Ask"])
+        XCTAssertEqual(DetailTab(rawValue: "Chat"), .chat)
+    }
+
+    func testComposerHandoffDescribesTheSendAndKeepsTheItemURL() {
+        let sent = ComposerHandoff(alreadyExisted: false, url: URL(string: "composer://item/abc"))
+        XCTAssertEqual(sent.message, "Sent to Composer")
+        XCTAssertEqual(sent.url?.host(), "item")
+        XCTAssertEqual(sent.url?.lastPathComponent, "abc")
+        XCTAssertEqual(ComposerHandoff(alreadyExisted: true, url: nil).message, "Already in Composer")
+    }
+
     func testPlainLibraryContentIsEscapedForTheSharedHTMLReader() {
         let item = ReaderItem(libraryItem: makeLibraryItem(content: "<script>alert('x')</script>\nsecond line"))
         XCTAssertTrue(item.renderedContent.contains("&lt;script&gt;"))

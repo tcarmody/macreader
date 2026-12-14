@@ -52,6 +52,9 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
     var featuredAt: Date?
     var featuredNote: String?
 
+    // ISO8601 timestamp of when this article was sent to Composer; nil if not sent.
+    var promotedToComposer: String?
+
     enum CodingKeys: String, CodingKey {
         case id
         case feedId = "feed_id"
@@ -71,6 +74,7 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         case isFeatured = "is_featured"
         case featuredAt = "featured_at"
         case featuredNote = "featured_note"
+        case promotedToComposer = "promoted_to_composer"
     }
 
     init(from decoder: Decoder) throws {
@@ -93,6 +97,7 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         isFeatured = try c.decodeIfPresent(Bool.self, forKey: .isFeatured) ?? false
         featuredAt = try c.decodeIfPresent(Date.self, forKey: .featuredAt)
         featuredNote = try c.decodeIfPresent(String.self, forKey: .featuredNote)
+        promotedToComposer = try c.decodeIfPresent(String.self, forKey: .promotedToComposer)
     }
 
     init(
@@ -113,7 +118,8 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         hasChat: Bool?,
         isFeatured: Bool = false,
         featuredAt: Date? = nil,
-        featuredNote: String? = nil
+        featuredNote: String? = nil,
+        promotedToComposer: String? = nil
     ) {
         self.id = id
         self.feedId = feedId
@@ -133,6 +139,7 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         self.isFeatured = isFeatured
         self.featuredAt = featuredAt
         self.featuredNote = featuredNote
+        self.promotedToComposer = promotedToComposer
     }
 
     /// The best URL to open - prefers source URL over aggregator URL

@@ -24,7 +24,7 @@ struct NewsletterFeedRow: View {
             }
         } icon: {
             Image(systemName: "envelope.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.secondary)
                 .font(.system(size: 14))
         }
         .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear)

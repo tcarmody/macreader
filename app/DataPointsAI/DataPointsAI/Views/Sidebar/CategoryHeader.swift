@@ -18,7 +18,7 @@ struct CategoryHeader: View {
                     .frame(width: 12)
 
                 Image(systemName: "folder.fill")
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(.secondary)
 
                 Text(category)
                     .font(.headline)
