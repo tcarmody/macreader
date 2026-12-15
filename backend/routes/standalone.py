@@ -166,15 +166,24 @@ async def add_url_to_library(
     )
 
     if not item_id:
-        # URL already exists (in library or as an RSS article) — bookmark it and return it
+        # The URL already exists. Article URLs are unique, so there's no second
+        # copy: a feed article is saved to the user's library in place, and
+        # either way it's bookmarked and returned.
         existing = db.get_article_by_url(request.url)
         if not existing:
             raise HTTPException(status_code=409, detail="URL already exists in library")
+        newly_saved = existing.user_id is None and db.save_to_library(user_id, existing.id)
         item_with_state = db.get_article_with_user_state(existing.id, user_id)
         if item_with_state and not item_with_state.is_bookmarked:
             db.toggle_bookmark(user_id, existing.id)
             item_with_state = db.get_article_with_user_state(existing.id, user_id)
-        return StandaloneItemDetailResponse.from_db(item_with_state, already_existed=True)
+        if newly_saved and not existing.summary_short:
+            # Prefer the text just fetched: the feed's copy may be an excerpt.
+            schedule_auto_summarize(
+                background_tasks, auto_summarize, existing.id,
+                result.content or existing.content, request.url, existing.title or title
+            )
+        return StandaloneItemDetailResponse.from_db(item_with_state, already_existed=not newly_saved)
 
     item = db.get_article(item_id)
     if not item:

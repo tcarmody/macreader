@@ -3,6 +3,10 @@ Library repository - operations for standalone/library items.
 
 Library items are per-user: each user has their own private library.
 Items are stored in the articles table with user_id set to the owner.
+
+A user can also save a feed article to their library. Article URLs are unique,
+so there is no second copy: user_article_state.saved_to_library_at marks it,
+and the library queries below include those articles alongside owned ones.
 """
 
 from datetime import datetime
@@ -49,6 +53,18 @@ class LibraryRepository:
     def get_or_create_feed(self) -> int:
         """Get the library feed ID. Deprecated: use feed_id property instead."""
         return self.feed_id
+
+    # Library membership: an item the user owns, or a feed article they saved.
+    # Queries alias articles as `a`; the join supplies `s` for the saved case.
+    _LIBRARY_JOIN = (
+        "LEFT JOIN user_article_state s"
+        " ON s.article_id = a.id AND s.user_id = ? AND s.saved_to_library_at IS NOT NULL"
+    )
+    _IN_LIBRARY = "((a.feed_id = ? AND a.user_id = ?) OR s.article_id IS NOT NULL)"
+
+    def _library_params(self, user_id: int) -> list:
+        """Parameters for _LIBRARY_JOIN followed by _IN_LIBRARY."""
+        return [user_id, self.feed_id, user_id]
 
     def add(
         self,
@@ -123,27 +139,24 @@ class LibraryRepository:
             limit: Maximum items to return
             offset: Number of items to skip
         """
-        feed_id = self.feed_id
-
-        # Library items have user_id set (unlike shared RSS articles)
-        query = "SELECT * FROM articles WHERE feed_id = ? AND user_id = ?"
-        params: list = [feed_id, user_id]
+        query = f"SELECT a.* FROM articles a {self._LIBRARY_JOIN} WHERE {self._IN_LIBRARY}"
+        params: list = self._library_params(user_id)
 
         if content_type:
-            query += " AND content_type = ?"
+            query += " AND a.content_type = ?"
             params.append(content_type)
         if bookmarked_only:
-            query += " AND is_bookmarked = 1"
+            query += " AND a.is_bookmarked = 1"
 
         # Bind literal terms and escape LIKE metacharacters. Ownership remains
         # part of the query, including when only body or summary text matches.
         for term in (search or "").split():
             pattern = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            columns = ("title", "file_name", "content", "summary_short", "summary_full")
+            columns = ("a.title", "a.file_name", "a.content", "a.summary_short", "a.summary_full")
             query += " AND (" + " OR ".join(f"{column} LIKE ? ESCAPE '\\'" for column in columns) + ")"
             params.extend([pattern] * len(columns))
 
-        query += " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+        query += " ORDER BY COALESCE(s.saved_to_library_at, a.created_at) DESC, a.id DESC LIMIT ? OFFSET ?"
         params.extend([limit, offset])
 
         with self._db.conn() as conn:
@@ -152,29 +165,28 @@ class LibraryRepository:
 
     def get_count(self, user_id: int) -> int:
         """Get count of library items for a user."""
-        feed_id = self.feed_id
         with self._db.conn() as conn:
             row = conn.execute(
-                "SELECT COUNT(*) as count FROM articles WHERE feed_id = ? AND user_id = ?",
-                (feed_id, user_id)
+                f"SELECT COUNT(*) as count FROM articles a {self._LIBRARY_JOIN} WHERE {self._IN_LIBRARY}",
+                self._library_params(user_id)
             ).fetchone()
             return row["count"] if row else 0
 
     def get_item(self, user_id: int, article_id: int) -> DBArticle | None:
-        """Get a specific library item, verifying ownership."""
-        feed_id = self.feed_id
+        """Get a specific library item (owned or saved), verifying access."""
         with self._db.conn() as conn:
             row = conn.execute(
-                "SELECT * FROM articles WHERE id = ? AND feed_id = ? AND user_id = ?",
-                (article_id, feed_id, user_id)
+                f"SELECT a.* FROM articles a {self._LIBRARY_JOIN} WHERE {self._IN_LIBRARY} AND a.id = ?",
+                [*self._library_params(user_id), article_id]
             ).fetchone()
             return row_to_article(row) if row else None
 
     def delete(self, user_id: int, article_id: int) -> bool:
         """
-        Delete a library item. Only the owner can delete.
+        Delete a library item the user owns. Only the owner can delete.
 
-        Returns True if deleted, False if not found or not owned.
+        Returns True if deleted, False if not found or not owned. A saved feed
+        article is not deleted here: see unsave().
         """
         feed_id = self.feed_id
         with self._db.conn() as conn:
@@ -184,16 +196,38 @@ class LibraryRepository:
             )
             return cursor.rowcount > 0
 
+    def save(self, user_id: int, article_id: int) -> bool:
+        """
+        Save a feed article to the user's library.
+
+        Returns True if it was newly saved, False if it was already saved.
+        """
+        with self._db.conn() as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO user_article_state (user_id, article_id) VALUES (?, ?)",
+                (user_id, article_id)
+            )
+            cursor = conn.execute(
+                """UPDATE user_article_state SET saved_to_library_at = ?
+                   WHERE user_id = ? AND article_id = ? AND saved_to_library_at IS NULL""",
+                (datetime.now().isoformat(), user_id, article_id)
+            )
+            return cursor.rowcount > 0
+
+    def unsave(self, user_id: int, article_id: int) -> bool:
+        """Remove a saved feed article from the user's library, keeping the article."""
+        with self._db.conn() as conn:
+            cursor = conn.execute(
+                """UPDATE user_article_state SET saved_to_library_at = NULL
+                   WHERE user_id = ? AND article_id = ? AND saved_to_library_at IS NOT NULL""",
+                (user_id, article_id)
+            )
+            return cursor.rowcount > 0
+
     def is_standalone_feed(self, feed_id: int) -> bool:
         """Check if a feed ID is the library feed."""
         return feed_id == self.feed_id
 
     def verify_ownership(self, user_id: int, article_id: int) -> bool:
-        """Check if a user owns a library item."""
-        feed_id = self.feed_id
-        with self._db.conn() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM articles WHERE id = ? AND feed_id = ? AND user_id = ?",
-                (article_id, feed_id, user_id)
-            ).fetchone()
-            return row is not None
+        """Check if an item is in the user's library (owned or saved)."""
+        return self.get_item(user_id, article_id) is not None

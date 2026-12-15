@@ -179,6 +179,10 @@ class DatabaseConnection:
             # Composer integration: timestamp when article was promoted to Composer
             self._migrate_add_column(connection, "articles", "promoted_to_composer", "TIMESTAMP")
 
+            # A feed article a user saved to their library. URLs are unique across
+            # articles, so the library can't hold its own copy of one.
+            self._migrate_add_column(connection, "user_article_state", "saved_to_library_at", "TIMESTAMP")
+
             # Featured (admin-curated, globally visible). Capped at 32 by application logic.
             self._migrate_add_column(connection, "articles", "is_featured", "BOOLEAN DEFAULT FALSE")
             self._migrate_add_column(connection, "articles", "featured_at", "TIMESTAMP")
