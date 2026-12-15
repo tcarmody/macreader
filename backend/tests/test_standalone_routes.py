@@ -109,7 +109,10 @@ class TestAddUrlDuplicate:
             state.fetcher = original_fetcher
 
     def test_duplicate_rss_url_bookmarks_rss_article(self, client_with_data):
-        """When a URL exists as an RSS article, bookmark it and return it."""
+        """When a URL exists as an RSS article, save and bookmark it.
+
+        It wasn't in the library before, so already_existed is False.
+        """
         client, data = client_with_data
 
         # Use a URL that exists as an RSS article (added in client_with_data fixture)
@@ -124,7 +127,7 @@ class TestAddUrlDuplicate:
             response = client.post("/standalone/url", json={"url": rss_url})
             assert response.status_code == 200
             item = response.json()
-            assert item["already_existed"] is True
+            assert item["already_existed"] is False
             assert item["is_bookmarked"] is True
         finally:
             state.fetcher = original_fetcher
@@ -177,3 +180,79 @@ class TestAddUrlDuplicate:
             assert item["is_bookmarked"] is False
         finally:
             state.fetcher = original_fetcher
+
+
+class TestSaveFeedArticleToLibrary:
+    """Saving a URL that already came in through a feed puts it in the library.
+
+    The URL is unique across articles, so the library can't hold its own copy:
+    the feed article is marked as saved for this user instead.
+    """
+
+    RSS_URL = "https://example.com/article1"
+
+    @pytest.fixture
+    def fetcher(self):
+        mock_fetcher = MagicMock()
+        mock_fetcher.fetch = AsyncMock(return_value=make_fetch_result(
+            self.RSS_URL, content="Freshly fetched article text. " * 10))
+        original = state.fetcher
+        state.fetcher = mock_fetcher
+        yield mock_fetcher
+        state.fetcher = original
+
+    def test_saved_feed_article_is_listed_in_library(self, client_with_data, fetcher):
+        client, data = client_with_data
+        response = client.post("/standalone/url", json={"url": self.RSS_URL})
+        assert response.status_code == 200
+        item_id = response.json()["id"]
+        assert item_id == data["article_ids"][0]
+
+        listing = client.get("/standalone").json()
+        assert [item["id"] for item in listing["items"]] == [item_id]
+        assert listing["total"] == 1
+        assert client.get(f"/standalone/{item_id}").status_code == 200
+
+    def test_saving_twice_reports_already_existed(self, client_with_data, fetcher):
+        client, _ = client_with_data
+        client.post("/standalone/url", json={"url": self.RSS_URL})
+        again = client.post("/standalone/url", json={"url": self.RSS_URL}).json()
+        assert again["already_existed"] is True
+
+    def test_other_users_do_not_see_it(self, client_with_data, fetcher):
+        client, _ = client_with_data
+        client.post("/standalone/url", json={"url": self.RSS_URL})
+        other = state.db.users.get_or_create(email="other@example.com", name="Other", provider="google")
+        assert state.db.get_standalone_items(other) == []
+        assert state.db.get_standalone_count(other) == 0
+
+    def test_removing_from_library_keeps_feed_article(self, client_with_data, fetcher):
+        client, data = client_with_data
+        item_id = client.post("/standalone/url", json={"url": self.RSS_URL}).json()["id"]
+        assert client.delete(f"/standalone/{item_id}").status_code == 200
+        assert client.get("/standalone").json()["items"] == []
+        assert state.db.get_article(item_id) is not None
+
+    def test_auto_summarize_runs_on_unsummarized_feed_article(self, client_with_data, fetcher, monkeypatch):
+        from backend.routes import standalone
+        calls = []
+        monkeypatch.setattr(standalone, "select_summarizer", lambda *a, **k: object())
+        monkeypatch.setattr(standalone, "summarize_article", lambda *args, **kwargs: calls.append(args))
+        client, data = client_with_data
+        response = client.post("/standalone/url", params={"auto_summarize": "true"}, json={"url": self.RSS_URL})
+        assert response.status_code == 200
+        assert len(calls) == 1
+        article_id, content, url, _title = calls[0]
+        assert article_id == data["article_ids"][0]
+        assert content.startswith("Freshly fetched article text.")
+        assert url == self.RSS_URL
+
+    def test_auto_summarize_skips_already_summarized_article(self, client_with_data, fetcher, monkeypatch):
+        from backend.routes import standalone
+        calls = []
+        monkeypatch.setattr(standalone, "select_summarizer", lambda *a, **k: object())
+        monkeypatch.setattr(standalone, "summarize_article", lambda *args, **kwargs: calls.append(args))
+        client, data = client_with_data
+        state.db.update_summary(data["article_ids"][0], "Brief", "Full", [], "test")
+        client.post("/standalone/url", params={"auto_summarize": "true"}, json={"url": self.RSS_URL})
+        assert calls == []

@@ -52,6 +52,68 @@ class FetchResult:
     extractor_used: str = "generic"
 
 
+# Class/id names of blocks that list other stories rather than being the article.
+_RELATED_BLOCK = re.compile(
+    r"related|recommend|toplist|articlesbytag|more-?stories|read-?more|trending"
+    r"|most-?(read|popular)|popular-?(posts|stories)|outbrain|taboola",
+    re.I,
+)
+
+
+def _prose_length(html: str) -> int:
+    """Characters of paragraph text that isn't part of a list or a link."""
+    soup = BeautifulSoup(html, "html.parser")
+    total = 0
+    for p in soup.find_all("p"):
+        if p.find_parent("li"):
+            continue
+        links = sum(len(a.get_text(strip=True)) for a in p.find_all("a"))
+        total += max(0, len(p.get_text(strip=True)) - links)
+    return total
+
+
+def _looks_like_link_list(html: str) -> bool:
+    """True when extracted content is mostly links or list items, not prose."""
+    soup = BeautifulSoup(html, "html.parser")
+    text = len(soup.get_text(" ", strip=True))
+    if text < 200:
+        return False
+    links = sum(len(a.get_text(" ", strip=True)) for a in soup.find_all("a"))
+    items = sum(len(li.get_text(" ", strip=True)) for li in soup.find_all("li"))
+    return (links > 0.5 * text or items > 0.6 * text) and _prose_length(html) < 0.4 * text
+
+
+def _strip_related_blocks(soup: BeautifulSoup) -> None:
+    """Remove related/recommended-story blocks from a parsed page, in place."""
+    for el in soup.find_all(True):
+        if el.decomposed or el.name in ("html", "body"):
+            continue
+        names = " ".join(el.get("class") or []) + " " + (el.get("id") or "")
+        if _RELATED_BLOCK.search(names):
+            el.decompose()
+
+
+def _largest_prose_block(html: str) -> str | None:
+    """The paragraphs of the element holding the most paragraph text, as HTML."""
+    soup = BeautifulSoup(html, "html.parser")
+    for el in soup(["script", "style", "noscript", "nav", "header", "footer", "aside", "form"]):
+        el.decompose()
+    _strip_related_blocks(soup)
+    best, best_length = None, 0
+    for el in soup.find_all(True):
+        paragraphs = el.find_all("p", recursive=False)
+        if len(paragraphs) < 3:
+            continue
+        length = sum(len(p.get_text(strip=True)) for p in paragraphs)
+        if length > best_length:
+            best, best_length = el, length
+    if best is None:
+        return None
+    parts = [str(child) for child in best.find_all(["p", "h2", "h3", "h4", "blockquote", "ul", "ol", "pre"], recursive=False)
+             if child.get_text(strip=True)]
+    return "<html><body>" + "\n".join(parts) + "</body></html>"
+
+
 class Fetcher:
     """Fetches and extracts content from web pages."""
 
@@ -192,17 +254,22 @@ class Fetcher:
             config = use_config()
             config.set("DEFAULT", "EXTRACTION_TIMEOUT", "30")
 
-            # Extract main content as HTML (preserves formatting)
-            content = trafilatura.extract(
-                html,
-                url=url,
-                output_format="html",
-                include_links=True,
-                include_images=False,
-                include_tables=True,
-                favor_recall=True,  # Prefer more content over precision
-                config=config,
-            )
+            def run(page: str) -> str | None:
+                # Main content as HTML (preserves formatting)
+                return trafilatura.extract(
+                    page,
+                    url=url,
+                    output_format="html",
+                    include_links=True,
+                    include_images=False,
+                    include_tables=True,
+                    favor_recall=True,  # Prefer more content over precision
+                    config=config,
+                )
+
+            content = run(html)
+            if content and _looks_like_link_list(content):
+                content = self._recover_article(html, content, run)
 
             if not content:
                 return None
@@ -274,6 +341,22 @@ class Fetcher:
         except Exception:
             # If trafilatura fails, return None to trigger fallback
             return None
+
+    def _recover_article(self, html: str, content: str, run) -> str:
+        """
+        Trafilatura returned a list of links. Some pages make it pick a
+        "related stories" block over the article, so retry without those
+        blocks, then try the page's largest run of paragraphs. A page that
+        really is a list of links (a roundup) keeps its extraction.
+        """
+        soup = BeautifulSoup(html, "html.parser")
+        _strip_related_blocks(soup)
+        candidates = [content, run(str(soup)), _largest_prose_block(html)]
+        best = max((c for c in candidates if c), key=_prose_length)
+        # Only switch for clearly more article text.
+        if best is not content and _prose_length(best) > 2 * max(_prose_length(content), 200):
+            return best
+        return content
 
     def _extract_with_beautifulsoup(self, url: str, html: str) -> FetchResult:
         """Fallback extraction using BeautifulSoup heuristics."""

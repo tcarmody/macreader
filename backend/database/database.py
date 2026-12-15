@@ -226,7 +226,12 @@ class Database:
         deleted = self.library.delete(user_id, article_id)
         if deleted and self._search:
             self._search.delete(article_id)
-        return deleted
+        # A saved feed article only leaves the library; the article stays.
+        return deleted or self.library.unsave(user_id, article_id)
+
+    def save_to_library(self, user_id: int, article_id: int) -> bool:
+        """Save a feed article to the user's library. True if newly saved."""
+        return self.library.save(user_id, article_id)
 
     def is_standalone_feed(self, feed_id: int) -> bool:
         return self.library.is_standalone_feed(feed_id)
