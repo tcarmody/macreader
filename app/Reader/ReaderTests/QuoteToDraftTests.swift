@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import DataPointsAI
+@testable import Reader
 
 @MainActor
 final class QuoteToDraftTests: XCTestCase {

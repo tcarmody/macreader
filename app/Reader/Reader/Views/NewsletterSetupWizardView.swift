@@ -152,7 +152,7 @@ struct NewsletterSetupWizardView: View {
                 .font(.title2)
                 .fontWeight(.semibold)
 
-            Text("Select a folder where newsletter emails will be exported. Data Points AI will monitor this folder and automatically import new .eml files.")
+            Text("Select a folder where newsletter emails will be exported. Reader will monitor this folder and automatically import new .eml files.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .font(.callout)
@@ -342,7 +342,7 @@ struct NewsletterSetupWizardView: View {
                     number: 3,
                     title: "Set Action",
                     description: "Set the action to 'Run AppleScript' and select your saved script",
-                    code: "Run AppleScript: ExportNewsletterToDataPointsAI"
+                    code: "Run AppleScript: ExportNewsletterToReader"
                 )
 
                 Toggle(isOn: $ruleCreated) {
@@ -389,7 +389,7 @@ struct NewsletterSetupWizardView: View {
                         .font(.callout)
                     Text("3. Check if the .eml file appears in the watch folder")
                         .font(.callout)
-                    Text("4. Data Points AI should import it automatically")
+                    Text("4. Reader should import it automatically")
                         .font(.callout)
                 }
 
@@ -639,7 +639,7 @@ struct NewsletterSetupWizardView: View {
     private func openScriptInEditor() {
         // First, copy the script to a temp location
         let scriptContent = generateAppleScript()
-        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("ExportNewsletterToDataPointsAI.applescript")
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("ExportNewsletterToReader.applescript")
 
         do {
             try scriptContent.write(to: tempURL, atomically: true, encoding: .utf8)
@@ -655,13 +655,13 @@ struct NewsletterSetupWizardView: View {
     private func generateAppleScript() -> String {
         """
         (*
-            Export Newsletter to Data Points AI
+            Export Newsletter to Reader
 
-            This AppleScript exports newsletter emails to the Data Points AI watch folder.
+            This AppleScript exports newsletter emails to the Reader watch folder.
             Save this script to: ~/Library/Application Scripts/com.apple.mail/
         *)
 
-        -- Configuration: Set this to your Data Points AI newsletter folder
+        -- Configuration: Set this to your Reader newsletter folder
         property destinationFolder : "\(watchFolderPath)/"
 
         -- Main handler for Mail.app rules

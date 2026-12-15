@@ -1,27 +1,27 @@
 # Mail.app Newsletter Import Setup
 
-This guide explains how to automatically import newsletter emails from Mail.app into DataPointsAI.
+This guide explains how to automatically import newsletter emails from Mail.app into Reader.
 
 ## Overview
 
 The integration works by:
 1. Creating a Mail.app rule that matches your newsletter emails
 2. Running an AppleScript that exports matching emails to a watch folder
-3. DataPointsAI monitors the watch folder and automatically imports new `.eml` files
+3. Reader monitors the watch folder and automatically imports new `.eml` files
 
 ## Prerequisites
 
 - macOS with Mail.app configured
-- DataPointsAI app installed and running
-- Newsletter watch folder configured in DataPointsAI settings
+- Reader app installed and running
+- Newsletter watch folder configured in Reader settings
 
-## Step 1: Configure DataPointsAI Watch Folder
+## Step 1: Configure Reader Watch Folder
 
-1. Open DataPointsAI
+1. Open Reader
 2. Go to **Settings** (gear icon or Cmd+,)
 3. Select the **Newsletters** tab
 4. Click **Choose Folder** to select or create a watch folder
-   - Suggested: `~/Documents/DataPointsAI Newsletters/`
+   - Suggested: `~/Documents/Data Points AI Newsletters/`
 5. Enable **Auto-import new emails** toggle
 6. Optionally enable:
    - **Auto-summarize** - automatically generate summaries for imported newsletters
@@ -32,17 +32,17 @@ The integration works by:
 ### Option A: Save as Script (Recommended)
 
 1. Open **Script Editor** (Applications > Utilities > Script Editor)
-2. Open the script file: `scripts/ExportNewsletterToDataPointsAI.applescript`
-   - Or copy from `~/Documents/ExportNewsletterToDataPointsAI.applescript`
+2. Open the script file: `scripts/ExportNewsletterToReader.applescript`
+   - Or copy from `~/Documents/ExportNewsletterToReader.applescript`
 3. Edit the `destinationFolder` property to match your watch folder:
    ```applescript
-   property destinationFolder : "~/Documents/DataPointsAI Newsletters/"
+   property destinationFolder : "~/Documents/Data Points AI Newsletters/"
    ```
 4. Save as:
    - **File > Save**
    - Format: **Script** (.scpt)
    - Location: `~/Library/Application Scripts/com.apple.mail/`
-   - Name: `ExportNewsletterToDataPointsAI.scpt`
+   - Name: `ExportNewsletterToReader.scpt`
 
 ### Option B: Save as Application
 
@@ -51,7 +51,7 @@ The integration works by:
    - **File > Export**
    - Format: **Application**
    - Location: Applications folder or another convenient location
-   - Name: `ExportNewsletterToDataPointsAI.app`
+   - Name: `ExportNewsletterToReader.app`
 
 ## Step 3: Create Mail.app Rule
 
@@ -64,14 +64,14 @@ The integration works by:
 ### Example Rule: Import All Newsletters
 
 ```
-Description: Export to DataPointsAI
+Description: Export to Reader
 If ANY of the following conditions are met:
   - From contains "substack.com"
   - From contains "newsletter"
   - From contains "digest"
   - [Add your newsletter senders]
 Perform the following actions:
-  - Run AppleScript: ExportNewsletterToDataPointsAI
+  - Run AppleScript: ExportNewsletterToReader
 ```
 
 ### Example Rule: Specific Newsletter
@@ -81,7 +81,7 @@ Description: Export Morning Brew
 If ALL of the following conditions are met:
   - From contains "morningbrew.com"
 Perform the following actions:
-  - Run AppleScript: ExportNewsletterToDataPointsAI
+  - Run AppleScript: ExportNewsletterToReader
 ```
 
 ### Example Rule: By Subject Pattern
@@ -93,7 +93,7 @@ If ANY of the following conditions are met:
   - Subject contains "Weekly Roundup"
   - Subject contains "This Week"
 Perform the following actions:
-  - Run AppleScript: ExportNewsletterToDataPointsAI
+  - Run AppleScript: ExportNewsletterToReader
 ```
 
 ### Example Rule: By Header (List-Unsubscribe)
@@ -105,7 +105,7 @@ Description: Export All Newsletters
 If ALL of the following conditions are met:
   - Any Header contains "List-Unsubscribe"
 Perform the following actions:
-  - Run AppleScript: ExportNewsletterToDataPointsAI
+  - Run AppleScript: ExportNewsletterToReader
 ```
 
 6. Click **OK** to save the rule
@@ -118,16 +118,16 @@ Perform the following actions:
 1. Open Mail.app
 2. Select one or more newsletter emails
 3. Open Script Editor
-4. Open `ExportNewsletterToDataPointsAI.scpt`
+4. Open `ExportNewsletterToReader.scpt`
 5. Click **Run** (play button)
 6. Check the watch folder for exported `.eml` files
-7. Check DataPointsAI Library for imported newsletters
+7. Check Reader Library for imported newsletters
 
 ### Test the Mail Rule
 
 1. Send yourself a test email matching your rule conditions
 2. Or move an existing email out of and back into the inbox
-3. Check the watch folder and DataPointsAI
+3. Check the watch folder and Reader
 
 ## Troubleshooting
 
@@ -152,14 +152,14 @@ Perform the following actions:
 
 ### Emails Not Importing
 
-- Ensure DataPointsAI is running
+- Ensure Reader is running
 - Verify "Auto-import" is enabled in Settings > Newsletters
 - Check that the watch folder path matches in both the app and script
-- Look at DataPointsAI logs for import errors
+- Look at Reader logs for import errors
 
 ### Duplicate Imports
 
-- DataPointsAI deduplicates by sender email and timestamp
+- Reader deduplicates by sender email and timestamp
 - If duplicates appear, check if emails have identical metadata
 
 ## Manual Import
@@ -167,7 +167,7 @@ Perform the following actions:
 You can also import newsletters manually:
 
 1. Export emails as `.eml` files from Mail.app (drag to Finder)
-2. In DataPointsAI, go to **Settings > Newsletters**
+2. In Reader, go to **Settings > Newsletters**
 3. Click **Import .eml Files**
 4. Select the exported files
 
@@ -177,7 +177,7 @@ Or drag `.eml` files directly into the watch folder.
 
 - The AppleScript only reads email content and writes to the specified folder
 - No email content is sent to external services during export
-- DataPointsAI processes emails locally before any optional summarization
+- Reader processes emails locally before any optional summarization
 - The script does not modify or delete original emails in Mail.app
 
 ## Supported Newsletter Formats

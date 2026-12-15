@@ -1,6 +1,6 @@
 import XCTest
 import DPUI
-@testable import DataPointsAI
+@testable import Reader
 
 @MainActor
 final class PaneFontSizesTests: XCTestCase {

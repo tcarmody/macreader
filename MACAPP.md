@@ -10,7 +10,7 @@ experiments were run so they aren't run again.
 Read MACUX.md for the rule; read this for how DataPoints applies it.
 
 The Mac app lives at
-[app/DataPointsAI/DataPointsAI/](app/DataPointsAI/DataPointsAI/).
+[app/Reader/Reader/](app/Reader/Reader/).
 Deployment target: **macOS 15.7** (Sequoia). The Liquid Glass section
 of MACUX.md is forward-looking — adopt it when the target moves to
 macOS 26.
@@ -21,13 +21,13 @@ macOS 26.
 
 | Surface | Location |
 |---|---|
-| App entry, all menu bar `commands` | [App/RSSReaderApp.swift](app/DataPointsAI/DataPointsAI/App/RSSReaderApp.swift) |
-| Three-pane shell, `.searchable` | [Views/MainView.swift](app/DataPointsAI/DataPointsAI/Views/MainView.swift) |
-| Sidebar sub-views | [Views/Sidebar/](app/DataPointsAI/DataPointsAI/Views/Sidebar/) |
-| Shared reader (feed + Library) | [Views/Components/ReaderDetailView.swift](app/DataPointsAI/DataPointsAI/Views/Components/ReaderDetailView.swift) |
-| Settings panes | [Views/Settings/](app/DataPointsAI/DataPointsAI/Views/Settings/) |
-| Keyboard chords | [Services/KeyboardShortcutManager.swift](app/DataPointsAI/DataPointsAI/Services/KeyboardShortcutManager.swift) |
-| Reader theme palettes | [Models/ArticleTheme.swift](app/DataPointsAI/DataPointsAI/Models/ArticleTheme.swift) |
+| App entry, all menu bar `commands` | [App/RSSReaderApp.swift](app/Reader/Reader/App/RSSReaderApp.swift) |
+| Three-pane shell, `.searchable` | [Views/MainView.swift](app/Reader/Reader/Views/MainView.swift) |
+| Sidebar sub-views | [Views/Sidebar/](app/Reader/Reader/Views/Sidebar/) |
+| Shared reader (feed + Library) | [Views/Components/ReaderDetailView.swift](app/Reader/Reader/Views/Components/ReaderDetailView.swift) |
+| Settings panes | [Views/Settings/](app/Reader/Reader/Views/Settings/) |
+| Keyboard chords | [Services/KeyboardShortcutManager.swift](app/Reader/Reader/Services/KeyboardShortcutManager.swift) |
+| Reader theme palettes | [Models/ArticleTheme.swift](app/Reader/Reader/Models/ArticleTheme.swift) |
 
 New sidebar surfaces go under `Views/Sidebar/`; new settings panes
 under `Views/Settings/`.
@@ -46,7 +46,7 @@ the tenth are silently dropped.
 ## Keyboard chords
 
 All chords are registered in
-[KeyboardShortcutManager.swift](app/DataPointsAI/DataPointsAI/Services/KeyboardShortcutManager.swift),
+[KeyboardShortcutManager.swift](app/Reader/Reader/Services/KeyboardShortcutManager.swift),
 including a `KeyboardShortcut` extension for the reader actions.
 Taken chords worth knowing before adding one:
 
@@ -104,7 +104,7 @@ menus, and one chord gets one owner.
 The eight reader actions (extract, extract with session, log in,
 summarize, find related, quote to draft, send to composer, delete) are described
 once in
-[Models/ReaderAction.swift](app/DataPointsAI/DataPointsAI/Models/ReaderAction.swift)
+[Models/ReaderAction.swift](app/Reader/Reader/Models/ReaderAction.swift)
 — title, icon, section, chord, availability, enablement — and every
 surface renders from that list:
 
@@ -128,7 +128,7 @@ to its current draft as a blockquote cited to the article.
   on the Content tab with text selected. Summary and Ask text is SwiftUI
   `Text`, whose selection the app can't read.
 - The passage travels as a `composer://quote?text=…&url=…&title=…&item=…`
-  link ([ComposerQuoteLink.swift](app/DataPointsAI/DataPointsAI/Models/ComposerQuoteLink.swift)),
+  link ([ComposerQuoteLink.swift](app/Reader/Reader/Models/ComposerQuoteLink.swift)),
   opened without activating Composer. It does not go through the backend:
   drafts are written only by the Composer on this Mac, and its cloud copy
   refuses draft writes.
@@ -154,7 +154,7 @@ Midnight, plus Auto) are the sanctioned exception to MACUX.md's
 "system colors only" rule. They must resolve dynamically via
 `NSColor(name:dynamicProvider:)` so they still honor appearance
 changes, and they need contrast-mode variants. See
-[ArticleTheme.swift](app/DataPointsAI/DataPointsAI/Models/ArticleTheme.swift).
+[ArticleTheme.swift](app/Reader/Reader/Models/ArticleTheme.swift).
 
 Themes paint the article list and the reader's section and status bars
 too (`themedSurface(_:theme:)`), as Composer's do; Auto leaves the system
@@ -166,7 +166,7 @@ theme's colours, tint or light/dark choice to the window root.
 
 There is no AI mark: no `sparkles`. Each model-backed feature shows the SF
 Symbol for what it does, from
-[Models/FeatureSymbol.swift](app/DataPointsAI/DataPointsAI/Models/FeatureSymbol.swift)
+[Models/FeatureSymbol.swift](app/Reader/Reader/Models/FeatureSymbol.swift)
 (the table is in datapoints-common `docs/UI-LANGUAGE.md`, principle 6).
 Where a surface must say that text came from a model, it says so in words
 with a quiet "Generated" badge. The web app uses the nearest lucide icon
@@ -175,7 +175,7 @@ with a quiet "Generated" badge. The web app uses the nearest lucide icon
 ## Text size
 
 Per pane, Composer's model
-([App/PaneFontSizes.swift](app/DataPointsAI/DataPointsAI/App/PaneFontSizes.swift)):
+([App/PaneFontSizes.swift](app/Reader/Reader/App/PaneFontSizes.swift)):
 sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
 pane. The reader's size is the font size setting, which the same
 commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
@@ -198,10 +198,10 @@ Free-floating panels are not used — default to a sheet.
 ## Search
 
 `.searchable` in
-[MainView.swift](app/DataPointsAI/DataPointsAI/Views/MainView.swift)
+[MainView.swift](app/Reader/Reader/Views/MainView.swift)
 owns article and Library search, with `.searchScopes` for the
 corpus switch. The standalone
-[SearchBar.swift](app/DataPointsAI/DataPointsAI/Views/Components/SearchBar.swift)
+[SearchBar.swift](app/Reader/Reader/Views/Components/SearchBar.swift)
 component is retained only for embedded contexts where
 `.searchable` can't attach; it must not replace the toolbar search.
 

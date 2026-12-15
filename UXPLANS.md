@@ -39,12 +39,12 @@ SwiftUI binds the duplicate and the Settings scene's ⌘, breaks.
 
 **What changed:**
 - Deleted the entire `CommandGroup(after: .windowArrangement)` block
-  in [RSSReaderApp.swift](app/DataPointsAI/DataPointsAI/App/RSSReaderApp.swift) —
+  in [RSSReaderApp.swift](app/Reader/Reader/App/RSSReaderApp.swift) —
   all three buttons (`Settings... ⌘,`, `Quick Open... ⌘K`,
   `Feed Manager... ⌥⌘F`) duplicated bindings already owned by the
   Settings scene, Go menu, and Feed menu respectively.
 - Removed orphan `@Published var showSettings: Bool` from
-  [AppState.swift](app/DataPointsAI/DataPointsAI/Models/AppState.swift) —
+  [AppState.swift](app/Reader/Reader/Models/AppState.swift) —
   the state was only written by the dead Window-menu button and
   never read.
 - Dropped the duplicate `.keyboardShortcut("l", ⇧⌘)` from Library
@@ -70,7 +70,7 @@ codebase had **53 `.help` calls and 0 `accessibilityLabel` calls** —
 VoiceOver users heard nothing useful on icon-only toolbar buttons.
 
 **What changed:**
-- Added [HelpLabel.swift](app/DataPointsAI/DataPointsAI/Views/HelpLabel.swift),
+- Added [HelpLabel.swift](app/Reader/Reader/Views/HelpLabel.swift),
   a tiny `View` extension exposing `.helpLabel(_:)` that sets both
   `.help` and `.accessibilityLabel` to the same text. Two overloads
   (LocalizedStringKey + StringProtocol) cover every existing call
@@ -92,30 +92,30 @@ of `.help(...)`. Worth noting in MACUX.md §Accessibility's first bullet.
 **Why this matters:** MACUX.md §Core postures says "system colors only."
 Hand-picked `Color.blue` for "this is selected/unread" ignores the user's
 accent personalization. Three identical-opacity colored dots in
-[ArticleRow](app/DataPointsAI/DataPointsAI/Views/Components/ArticleRow.swift)
+[ArticleRow](app/Reader/Reader/Views/Components/ArticleRow.swift)
 distinguished summary / related / chat **by color alone**, defeating
 color-blind and VoiceOver users.
 
 **What changed:**
 - **State-color → accent:** every `Color.blue` used for "unread,"
   "selected," or "active" became `Color.accentColor` so it follows the
-  user's System Settings accent. Sites: [ArticleRow](app/DataPointsAI/DataPointsAI/Views/Components/ArticleRow.swift)
-  unread/multi-select dots, [ArticleDetailStatusBar](app/DataPointsAI/DataPointsAI/Views/ArticleDetail/ArticleDetailStatusBar.swift)
-  read/unread indicator, [LibraryView](app/DataPointsAI/DataPointsAI/Views/LibraryView.swift)
-  type-icon and type badge, [LibraryItemDetailView](app/DataPointsAI/DataPointsAI/Views/LibraryItemDetailView.swift)
-  type badge, [QuickOpenView](app/DataPointsAI/DataPointsAI/Views/QuickOpenView.swift)
-  unread badge, [FilterRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/FilterRow.swift) /
-  [FeedRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/FeedRow.swift) /
-  [NewsletterFeedRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/NewsletterFeedRow.swift) /
-  [NewsletterHeader](app/DataPointsAI/DataPointsAI/Views/Sidebar/NewsletterHeader.swift) /
-  [CategoryHeader](app/DataPointsAI/DataPointsAI/Views/Sidebar/CategoryHeader.swift)
-  unread-count badges, [SetupWizardView](app/DataPointsAI/DataPointsAI/Views/SetupWizardView.swift)
-  recommended/selected indicators, [ArticleListView](app/DataPointsAI/DataPointsAI/Views/ArticleListView.swift)
-  group unread dot, [ArticleSummarySection](app/DataPointsAI/DataPointsAI/Views/ArticleDetail/ArticleSummarySection.swift)
+  user's System Settings accent. Sites: [ArticleRow](app/Reader/Reader/Views/Components/ArticleRow.swift)
+  unread/multi-select dots, [ArticleDetailStatusBar](app/Reader/Reader/Views/ArticleDetail/ArticleDetailStatusBar.swift)
+  read/unread indicator, [LibraryView](app/Reader/Reader/Views/LibraryView.swift)
+  type-icon and type badge, [LibraryItemDetailView](app/Reader/Reader/Views/LibraryItemDetailView.swift)
+  type badge, [QuickOpenView](app/Reader/Reader/Views/QuickOpenView.swift)
+  unread badge, [FilterRow](app/Reader/Reader/Views/Sidebar/FilterRow.swift) /
+  [FeedRow](app/Reader/Reader/Views/Sidebar/FeedRow.swift) /
+  [NewsletterFeedRow](app/Reader/Reader/Views/Sidebar/NewsletterFeedRow.swift) /
+  [NewsletterHeader](app/Reader/Reader/Views/Sidebar/NewsletterHeader.swift) /
+  [CategoryHeader](app/Reader/Reader/Views/Sidebar/CategoryHeader.swift)
+  unread-count badges, [SetupWizardView](app/Reader/Reader/Views/SetupWizardView.swift)
+  recommended/selected indicators, [ArticleListView](app/Reader/Reader/Views/ArticleListView.swift)
+  group unread dot, [ArticleSummarySection](app/Reader/Reader/Views/ArticleDetail/ArticleSummarySection.swift)
   key-point bullets.
-- **Color-only state → SF Symbol glyphs:** [ArticleRow](app/DataPointsAI/DataPointsAI/Views/Components/ArticleRow.swift)
+- **Color-only state → SF Symbol glyphs:** [ArticleRow](app/Reader/Reader/Views/Components/ArticleRow.swift)
   activity dots became `sparkles` / `link` / `bubble.left.fill`
-  glyphs in `.foregroundStyle(.secondary)`. [ArticleDetailView](app/DataPointsAI/DataPointsAI/Views/ArticleDetailView.swift)
+  glyphs in `.foregroundStyle(.secondary)`. [ArticleDetailView](app/Reader/Reader/Views/ArticleDetailView.swift)
   tab strip status dots became `checkmark` glyphs.
 - **Blue micro-tint backgrounds → system materials:** `Color.blue.opacity(0.05)`
   backgrounds on the AI Summary section, chat container, and related
@@ -128,7 +128,7 @@ color-blind and VoiceOver users.
   Dark Mode) → `Color(.controlBackgroundColor)` which adapts.
 
 **Skipped intentionally:**
-- Featured-callout purple in [ArticleDetailView](app/DataPointsAI/DataPointsAI/Views/ArticleDetailView.swift) —
+- Featured-callout purple in [ArticleDetailView](app/Reader/Reader/Views/ArticleDetailView.swift) —
   deliberate brand color, semantically distinct from accent so the
   callout doesn't blend into the article header gradient. SwiftUI's
   `Color.purple` adapts to Dark Mode.
@@ -139,7 +139,7 @@ color-blind and VoiceOver users.
   no-results hint) — decorative artwork, SwiftUI named colors that
   adapt. Not state indicators.
 - `Color.black.opacity(0.3)` modal scrim in
-  [MainView ServerStatusView](app/DataPointsAI/DataPointsAI/Views/MainView.swift#L412) — standard
+  [MainView ServerStatusView](app/Reader/Reader/Views/MainView.swift#L412) — standard
   macOS / iOS modal-overlay pattern.
 - OfflineBanner `.orange.opacity(0.9)` — `Color.orange` is the
   conventional warning color across Apple apps; it adapts.
@@ -154,20 +154,20 @@ color-blind and VoiceOver users.
 **Status:** ✅ done (2026-05-26)
 
 **Why this matters:** MACUX.md §Settings prescribes ~520-540pt fixed
-width. [SettingsView.swift](app/DataPointsAI/DataPointsAI/Views/SettingsView.swift)
+width. [SettingsView.swift](app/Reader/Reader/Views/SettingsView.swift)
 was 480pt and 2184 lines — explicitly flagged as ripe for splitting.
 
 **What changed:**
-- Width 480 → 540pt at [SettingsView.swift:40](app/DataPointsAI/DataPointsAI/Views/SettingsView.swift#L40).
-- Created [Views/Settings/](app/DataPointsAI/DataPointsAI/Views/Settings/) and moved each tab into its own file:
-  - [GeneralSettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/GeneralSettingsView.swift) (165 lines)
-  - [AppearanceSettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/AppearanceSettingsView.swift) (193 lines, includes `ThemePreviewButton`)
-  - [AISettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/AISettingsView.swift) (168 lines)
-  - [NewsletterSettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/NewsletterSettingsView.swift) (495 lines, includes Gmail helpers)
-  - [NotificationRulesSettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/NotificationRulesSettingsView.swift) (557 lines, includes `NotificationHistoryRow`, `NotificationRuleRow`, `EditNotificationRuleSheet`)
-  - [StatisticsSettingsView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/StatisticsSettingsView.swift) (373 lines, includes `StatRow`)
-  - [AboutView.swift](app/DataPointsAI/DataPointsAI/Views/Settings/AboutView.swift) (35 lines)
-- [SettingsView.swift](app/DataPointsAI/DataPointsAI/Views/SettingsView.swift) shrank from 2184 → 210 lines — now just the `TabView` shell + load/save bridge + the `applySettingsChangeHandlers` View extension.
+- Width 480 → 540pt at [SettingsView.swift:40](app/Reader/Reader/Views/SettingsView.swift#L40).
+- Created [Views/Settings/](app/Reader/Reader/Views/Settings/) and moved each tab into its own file:
+  - [GeneralSettingsView.swift](app/Reader/Reader/Views/Settings/GeneralSettingsView.swift) (165 lines)
+  - [AppearanceSettingsView.swift](app/Reader/Reader/Views/Settings/AppearanceSettingsView.swift) (193 lines, includes `ThemePreviewButton`)
+  - [AISettingsView.swift](app/Reader/Reader/Views/Settings/AISettingsView.swift) (168 lines)
+  - [NewsletterSettingsView.swift](app/Reader/Reader/Views/Settings/NewsletterSettingsView.swift) (495 lines, includes Gmail helpers)
+  - [NotificationRulesSettingsView.swift](app/Reader/Reader/Views/Settings/NotificationRulesSettingsView.swift) (557 lines, includes `NotificationHistoryRow`, `NotificationRuleRow`, `EditNotificationRuleSheet`)
+  - [StatisticsSettingsView.swift](app/Reader/Reader/Views/Settings/StatisticsSettingsView.swift) (373 lines, includes `StatRow`)
+  - [AboutView.swift](app/Reader/Reader/Views/Settings/AboutView.swift) (35 lines)
+- [SettingsView.swift](app/Reader/Reader/Views/SettingsView.swift) shrank from 2184 → 210 lines — now just the `TabView` shell + load/save bridge + the `applySettingsChangeHandlers` View extension.
 - Also fixed a leftover from item #4: `AboutView` newspaper icon was
   `.foregroundStyle(.blue)`; now `Color.accentColor`.
 
@@ -186,19 +186,19 @@ descriptive label is the MACUX.md §Accessibility ask.
 a dynamically-computed `.accessibilityLabel` to the six composite
 row types:
 
-- [ArticleRow](app/DataPointsAI/DataPointsAI/Views/Components/ArticleRow.swift) —
+- [ArticleRow](app/Reader/Reader/Views/Components/ArticleRow.swift) —
   "{title}, from {feed}, {timeAgo}, Read/Unread, [Selected,]
   [Featured,] [Bookmarked,] [has summary,] [N related,] [has chat]"
-- [LibraryItemRow](app/DataPointsAI/DataPointsAI/Views/LibraryView.swift) —
+- [LibraryItemRow](app/Reader/Reader/Views/LibraryView.swift) —
   "{name}, {type}, {timeAgo}, Read/Unread, [Bookmarked,]
   [has summary]"
-- [FeedRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/FeedRow.swift) —
+- [FeedRow](app/Reader/Reader/Views/Sidebar/FeedRow.swift) —
   "{name}, [N unread,] [health status,] [Selected]"
-- [NewsletterFeedRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/NewsletterFeedRow.swift) —
+- [NewsletterFeedRow](app/Reader/Reader/Views/Sidebar/NewsletterFeedRow.swift) —
   "Newsletter: {name}, [N unread,] [Selected]"
-- [FilterRow](app/DataPointsAI/DataPointsAI/Views/Sidebar/FilterRow.swift) —
+- [FilterRow](app/Reader/Reader/Views/Sidebar/FilterRow.swift) —
   "{filter name}, [N (unread)]"
-- [QuickOpenFeedRow + QuickOpenArticleRow](app/DataPointsAI/DataPointsAI/Views/QuickOpenView.swift) —
+- [QuickOpenFeedRow + QuickOpenArticleRow](app/Reader/Reader/Views/QuickOpenView.swift) —
   feed/article with source, read state, bookmark flag
 
 Also picked up a stray `.foregroundStyle(.blue)` on the QuickOpen
@@ -219,11 +219,11 @@ never appeared — even when the user had Customize Toolbar set to
 **What changed:** every icon-only toolbar `Button { Image(...) }`
 became `Button { Label(text, systemImage: ...) }`. Sites covered:
 
-- [FeedListView.swift](app/DataPointsAI/DataPointsAI/Views/FeedListView.swift) —
+- [FeedListView.swift](app/Reader/Reader/Views/FeedListView.swift) —
   trash, clear-selection, add, refresh
-- [LibraryView.swift](app/DataPointsAI/DataPointsAI/Views/LibraryView.swift) —
+- [LibraryView.swift](app/Reader/Reader/Views/LibraryView.swift) —
   filter, add-to-library
-- [ArticleListView.swift](app/DataPointsAI/DataPointsAI/Views/ArticleListView.swift) —
+- [ArticleListView.swift](app/Reader/Reader/Views/ArticleListView.swift) —
   search-in-summaries, pin-search, sort, more-actions
 
 Labels are concise (1-2 words) since the same text already appears
@@ -237,7 +237,7 @@ in `.helpLabel(...)` for the longer tooltip / VoiceOver line.
 
 **Why this matters:** MACUX.md §Liquid Glass blockers. The opaque
 `windowBackgroundColor` paint + manual `Divider()` under the tab
-strip in [ArticleDetailView](app/DataPointsAI/DataPointsAI/Views/ArticleDetailView.swift)
+strip in [ArticleDetailView](app/Reader/Reader/Views/ArticleDetailView.swift)
 would block macOS 26's automatic scroll-edge effect from rendering
 under the floating toolbar plane. Fixing now costs nothing and
 avoids cleanup at the macOS 26 bump.
@@ -265,13 +265,13 @@ was no longer doing anything so collapsed it to just the `HStack`.
   sits on the leading edge alongside other pane-state toggles.
 - ✅ **Reader Mode shortcut conflict resolved** — dropped the View
   menu's ⇧⌘F binding (conflicted with the conventional ⌘F Find
-  meaning). The bare `f` via [KeyboardShortcutManager](app/DataPointsAI/DataPointsAI/Services/KeyboardShortcutManager.swift)
+  meaning). The bare `f` via [KeyboardShortcutManager](app/Reader/Reader/Services/KeyboardShortcutManager.swift)
   is now the single owner.
 - ✅ **`.navigationSubtitle(...)` for transient status** — added
   `AppState.statusSubtitle: String?` (a computed property reading
   `serverRunning`, `isOffline`, `isSyncing`, `isClusteringLoading`)
   and wired `.navigationSubtitle(appState.statusSubtitle ?? "")` to
-  [ArticleListView](app/DataPointsAI/DataPointsAI/Views/ArticleListView.swift)
+  [ArticleListView](app/Reader/Reader/Views/ArticleListView.swift)
   (which owns the window's `navigationTitle`). Surfaces
   "Connecting…", "Offline — reading cached articles", "Refreshing
   feeds…", "Clustering topics…" in the window subtitle.
@@ -283,9 +283,9 @@ was no longer doing anything so collapsed it to just the `HStack`.
 ### Deferred
 
 - **Centralize menu-bar shortcuts** in
-  [KeyboardShortcutManager.swift](app/DataPointsAI/DataPointsAI/Services/KeyboardShortcutManager.swift).
+  [KeyboardShortcutManager.swift](app/Reader/Reader/Services/KeyboardShortcutManager.swift).
   ~25 `.keyboardShortcut(…)` calls scattered inline in
-  [RSSReaderApp.swift](app/DataPointsAI/DataPointsAI/App/RSSReaderApp.swift)
+  [RSSReaderApp.swift](app/Reader/Reader/App/RSSReaderApp.swift)
   remain. The refactor is purely organizational — single source of
   truth for shortcut chords, but no user-visible change. Worth doing
   before the next round of shortcut churn.

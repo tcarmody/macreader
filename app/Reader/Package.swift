@@ -1,11 +1,11 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// DataPointsAI is a SwiftUI macOS app built with SwiftPM instead of Xcode.
+// Reader is a SwiftUI macOS app built with SwiftPM instead of Xcode.
 //
 // SwiftPM only produces a bare executable — it has no notion of an .app bundle,
 // an Info.plist, or an asset catalog. `make app` (dpcommon-macapp) wraps the binary
-// produced here into build/DataPointsAI.app. See BUILDING.md.
+// produced here into build/Reader.app. See BUILDING.md.
 //
 // The settings below mirror the build settings the old .xcodeproj carried, so
 // the source compiles identically:
@@ -14,7 +14,7 @@ import PackageDescription
 //   SWIFT_APPROACHABLE_CONCURRENCY = YES  -> the upcoming features listed below
 //   SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES
 let package = Package(
-    name: "DataPointsAI",
+    name: "Reader",
     platforms: [.macOS("15.7")],
     dependencies: [
         // DPUI: the UI tokens shared with Composer (spacing, status tones,
@@ -23,9 +23,9 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "DataPointsAI",
+            name: "Reader",
             dependencies: [.product(name: "DPUI", package: "datapoints-common")],
-            path: "DataPointsAI",
+            path: "Reader",
             // Compiling an asset catalog needs actool, which ships only inside
             // Xcode. dpcommon-macapp renders AppIcon to an .icns with iconutil
             // instead, so the catalog is not a build input here.
@@ -43,9 +43,9 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "DataPointsAITests",
-            dependencies: ["DataPointsAI", .product(name: "DPUI", package: "datapoints-common")],
-            path: "DataPointsAITests"
+            name: "ReaderTests",
+            dependencies: ["Reader", .product(name: "DPUI", package: "datapoints-common")],
+            path: "ReaderTests"
         )
     ]
 )

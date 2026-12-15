@@ -538,7 +538,7 @@ struct OfflineBanner: View {
 struct ReconnectingBanner: View {
     var body: some View {
         StatusBanner(tone: .neutral, systemImage: nil,
-                     message: "The DataPoints server is restarting. Retrying automatically…") {
+                     message: "The Reader server is restarting. Retrying automatically…") {
             ProgressView()
                 .controlSize(.small)
         }

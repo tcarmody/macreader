@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import DPUI
-@testable import DataPointsAI
+@testable import Reader
 
 @MainActor
 final class AppSettingsTests: XCTestCase {
