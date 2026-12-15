@@ -93,11 +93,11 @@ struct SetupWizardView: View {
                 .font(.system(size: 60))
                 .foregroundStyle(.blue)
 
-            Text("Welcome to Data Points AI")
+            Text("Welcome to Reader")
                 .font(.title)
                 .fontWeight(.bold)
 
-            Text("Data Points AI uses AI to summarize articles and extract key points. To get started, you'll need an API key from an AI provider.")
+            Text("Reader uses AI to summarize articles and extract key points. To get started, you'll need an API key from an AI provider.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 40)
@@ -223,7 +223,7 @@ struct SetupWizardView: View {
                 .font(.title)
                 .fontWeight(.bold)
 
-            Text("Data Points AI is now configured to use \(selectedProvider.label) for AI-powered summaries.")
+            Text("Reader is now configured to use \(selectedProvider.label) for AI-powered summaries.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 40)

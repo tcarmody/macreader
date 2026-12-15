@@ -1,6 +1,6 @@
 # Feature TODO List
 
-This document contains detailed implementation plans for future features in the DataPointsAI RSS reader.
+This document contains detailed implementation plans for future features in the Reader RSS reader.
 
 ---
 

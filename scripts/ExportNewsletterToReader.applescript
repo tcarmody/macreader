@@ -1,8 +1,8 @@
 (*
-    Export Newsletter to DataPointsAI
+    Export Newsletter to Reader
 
     This AppleScript is designed to work with Mail.app rules to automatically
-    export newsletter emails to the DataPointsAI watch folder.
+    export newsletter emails to the Reader watch folder.
 
     SETUP INSTRUCTIONS:
     1. Open Script Editor and save this as a script (.scpt)
@@ -12,12 +12,12 @@
     5. Set the action to "Run AppleScript" and select this script
 
     CONFIGURATION:
-    Edit the destinationFolder below to match your DataPointsAI
+    Edit the destinationFolder below to match your Reader
     newsletter watch folder (Settings → Newsletters → Watch Folder)
 *)
 
--- Configuration: Set this to your DataPointsAI newsletter folder
-property destinationFolder : "~/Documents/DataPointsAI Newsletters/"
+-- Configuration: Set this to your Reader newsletter folder
+property destinationFolder : "~/Documents/Data Points AI Newsletters/"
 
 -- Main handler for Mail.app rules
 using terms from application "Mail"

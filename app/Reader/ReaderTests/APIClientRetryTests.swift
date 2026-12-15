@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import DataPointsAI
+@testable import Reader
 
 /// Serves scripted responses, one per request, and records what was asked.
 final class ScriptedURLProtocol: URLProtocol, @unchecked Sendable {
