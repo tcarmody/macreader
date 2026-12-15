@@ -10,7 +10,7 @@ struct AboutView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(Color.accentColor)
 
-            Text("Data Points AI")
+            Text("Reader")
                 .font(.title)
                 .fontWeight(.bold)
 

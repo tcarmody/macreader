@@ -1,6 +1,6 @@
 import SwiftUI
 import XCTest
-@testable import DataPointsAI
+@testable import Reader
 
 @MainActor
 final class ReaderInteractionTests: XCTestCase {

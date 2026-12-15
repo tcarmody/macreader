@@ -1,4 +1,4 @@
-# Building DataPointsAI without Xcode
+# Building Reader without Xcode
 
 The macOS app is a SwiftPM package (`Package.swift`). There is no
 `.xcodeproj`. The `.app` bundle is assembled by `dpcommon-macapp`, the build
@@ -20,7 +20,7 @@ this app's code still supports.
 From the repo root:
 
 ```bash
-make app          # compile, assemble and sign build/DataPointsAI.app
+make app          # compile, assemble and sign build/Reader.app
 make app-run      # launch with stdout/stderr on the terminal
 make app-verify   # check the signature and the SDK version
 ```
@@ -40,7 +40,7 @@ synthesize from build settings. `dpcommon-macapp` reproduces them:
 | `GENERATE_INFOPLIST_FILE = YES` | `BundleAssets/Info.plist`, copied as is |
 | Compiled `Assets.xcassets` with `actool` | `iconutil` renders `AppIcon.icns` from the same catalog |
 | Signed with `ENABLE_HARDENED_RUNTIME` | `codesign --options runtime` |
-| Wrote `DataPointsAI.app` to DerivedData | `build/DataPointsAI.app` |
+| Wrote `Reader.app` to DerivedData | `build/Reader.app` |
 
 The icon goes through `iconutil` (`icon.method = "iconutil"`) because the
 catalog's only real content is the AppIcon set: `AccentColor` is an empty
@@ -111,7 +111,7 @@ tool says so rather than failing.
 - **Entitlements must contain no XML comments.** `codesign` passes the file to
   AMFI's own plist parser, which is stricter than `plutil` and dies with
   `AMFIUnserializeXML: syntax error` on a comment every other plist tool
-  accepts. `BundleAssets/DataPointsAI.entitlements` is an empty `<dict/>` on
+  accepts. `BundleAssets/Reader.entitlements` is an empty `<dict/>` on
   purpose: the app is unsandboxed (`ENABLE_APP_SANDBOX=NO`, every
   `RUNTIME_EXCEPTION_*=NO` in the old project), which already gives it outbound
   network, the login keychain, notifications, Spotlight, and spawning the

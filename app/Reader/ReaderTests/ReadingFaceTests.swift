@@ -1,7 +1,7 @@
 import XCTest
 import AppKit
 import DPUI
-@testable import DataPointsAI
+@testable import Reader
 
 @MainActor
 final class ReadingFaceTests: XCTestCase {

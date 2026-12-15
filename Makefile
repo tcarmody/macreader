@@ -56,7 +56,7 @@ app-run:
 	uv run dpcommon-macapp run
 
 app-clean:
-	rm -rf app/DataPointsAI/.build app/DataPointsAI/build
+	rm -rf app/Reader/.build app/Reader/build
 
 # Format code
 format:

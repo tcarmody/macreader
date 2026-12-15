@@ -103,14 +103,14 @@ A SwiftPM package — Xcode is not required, only the Command Line Tools
 (`xcode-select --install`) and Swift 6.2+.
 
 ```bash
-make app        # compile + assemble + sign build/DataPointsAI.app
+make app        # compile + assemble + sign build/Reader.app
 make app-run    # launch it, with logs on the terminal
 ```
 
 On first launch, configure API keys via the setup wizard.
 
 Build options (universal binaries, signing identity, `#Preview` support) are
-documented in [app/DataPointsAI/BUILDING.md](app/DataPointsAI/BUILDING.md).
+documented in [app/Reader/BUILDING.md](app/Reader/BUILDING.md).
 
 ### Web PWA
 
@@ -181,7 +181,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed security configuration.
 ```
 macreader/
 ├── app/                    # macOS SwiftUI application
-│   └── DataPointsAI/
+│   └── Reader/
 ├── backend/                # Python FastAPI server
 │   ├── routes/             # API endpoints
 │   ├── advanced/           # JS rendering, archive fallbacks

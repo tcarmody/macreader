@@ -2,6 +2,8 @@
 
 DataPoints is an RSS reader with AI-powered summarization. It has a Python FastAPI backend, a macOS SwiftUI app, and a React web PWA.
 
+Names: **Data Points** is the whole project (this reader, Composer, and the shared package). The Mac app in this repo is **Reader** (`Reader.app`, SwiftPM package `app/Reader/`); it was called DataPointsAI until December 2026. Its bundle identifier (`com.tcarmody.DataPointsAI`), Keychain service, and on-disk folders (`Application Support/Data Points AI/`, `~/Documents/Data Points AI Newsletters/`) keep the old name so existing settings, keys, and data carry over.
+
 Other docs: [DOCTRINE.md](DOCTRINE.md) (architecture decisions and why), [DEPLOYMENT.md](DEPLOYMENT.md), [MACAPP.md](MACAPP.md) (the Mac app's UI decisions), [PLANS.md](PLANS.md) and [FEATURETODOS.md](FEATURETODOS.md) (what's queued), and [docs/history/](docs/history/) (finished plans, kept for their reasoning).
 
 ## Python Environment
@@ -38,7 +40,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
   - `advanced/`: Optional JS rendering (Playwright) and archive.org fallback
   - `tests/`: Pytest test suite
 - **web/**: React PWA frontend (Vite + Tailwind + TanStack Query + Zustand)
-- **app/**: macOS SwiftUI application — a SwiftPM package in `app/DataPointsAI/` (no `.xcodeproj`)
+- **app/**: macOS SwiftUI application — a SwiftPM package in `app/Reader/` (no `.xcodeproj`)
 - **data/**: SQLite database (`articles.db`) and Tantivy full-text search index (`tantivy_index/`)
 
 ## Building & Running
@@ -47,7 +49,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 - Backend: `make run` (secrets from Railway's `development` environment, else `.env`; `make run-dotenv` skips Railway)
 - Backend tests: `uv run pytest backend/tests/ -v` (or `make test`)
 - Web dev server: `cd web && npm run dev` (runs on localhost:3000)
-- Swift app: `make app` (build + sign), then `make app-run`. Builds with SwiftPM, meant for the standalone Command Line Tools; since CLT 27.2 SwiftUI's macro plugin ships only with Xcode, so the tool switches to an installed Xcode when the CLT lack it (details in BUILDING.md). Built by `dpcommon-macapp`, configured in `[tool.dpcommon.macapp]` in `pyproject.toml`. See `app/DataPointsAI/BUILDING.md`.
+- Swift app: `make app` (build + sign), then `make app-run`. Builds with SwiftPM, meant for the standalone Command Line Tools; since CLT 27.2 SwiftUI's macro plugin ships only with Xcode, so the tool switches to an installed Xcode when the CLT lack it (details in BUILDING.md). Built by `dpcommon-macapp`, configured in `[tool.dpcommon.macapp]` in `pyproject.toml`. See `app/Reader/BUILDING.md`.
 - Deploy: Railway builds `Dockerfile` (Python 3.14 + `uv sync --frozen`), per `railway.json`.
 
 ## Architecture Patterns
