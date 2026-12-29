@@ -2,6 +2,24 @@
 #
 # Python comes from the base image; uv installs the locked dependencies into
 # /app/.venv. Matches local dev, where .python-version pins 3.14 too.
+# Stage 1: the style tool, if the build context has it. It is the vendor/style submodule, from
+# a private repository: the deploy workflow checks it out, and a build from the bare GitHub
+# source doesn't have it. This stage always produces /style, holding the parts of the tool
+# that are read at run time when they are there and nothing when they aren't, so the build
+# never fails for want of it. (Railway allows only cache mounts in RUN --mount, so a bind
+# mount of the context can't do this.)
+FROM python:3.14-slim AS style
+COPY . /src
+RUN mkdir -p /style \
+    && if [ -f /src/vendor/style/batchstyle/autofix.py ]; then \
+         cd /src/vendor/style \
+         && cp -r batchstyle rules profiles principles guides data /style/ \
+         && echo "Style tool included."; \
+       else \
+         echo "No vendor/style in the build context: building without the style fixes."; \
+       fi
+
+# Stage 2: the backend.
 FROM python:3.14-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
@@ -22,20 +40,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Application code (the importable `backend` package).
 COPY backend ./backend
 
-# The style tool, when the build context has it: the vendor/style submodule, from a private
-# repository. The deploy workflow checks it out; a build from the bare GitHub source doesn't
-# have it. backend/house_style.py loads it from here, and without it summaries and briefs are
-# left as the model wrote them. So this copies it if it is there and never fails the build.
-RUN --mount=type=bind,source=.,target=/src \
-    if [ -f /src/vendor/style/batchstyle/autofix.py ]; then \
-      mkdir -p vendor/style \
-      && cp -r /src/vendor/style/batchstyle /src/vendor/style/rules /src/vendor/style/profiles \
-               /src/vendor/style/principles /src/vendor/style/guides /src/vendor/style/data \
-               vendor/style/ \
-      && echo "Style tool included."; \
-    else \
-      echo "No vendor/style in the build context: building without the style fixes."; \
-    fi
+# The style tool, copied from the stage above. The folder is empty when the build context had
+# no vendor/style, and backend/house_style.py then leaves summaries and briefs as written.
+COPY --from=style /style ./vendor/style
 
 # SQLite and the search index live on the Railway Volume mounted at /app/data
 # (DB_PATH=/app/data/articles.db; see DEPLOYMENT.md).
