@@ -333,7 +333,15 @@ Vercel automatically deploys when you push to the main branch.
 
 ### Backend Updates
 
-Railway automatically deploys when you push to the main branch.
+The `Deploy backend` workflow (`.github/workflows/deploy-backend.yml`) deploys on pushes to main that touch the backend, after the tests pass. It exists because the image should include the style tool, which is the `vendor/style` submodule of a private repository, and Railway's own GitHub builds don't fetch submodules. It needs three settings in the repository's Actions settings:
+
+| Setting | Kind | Value |
+|---------|------|-------|
+| `STYLE_REPO_TOKEN` | secret | A fine-grained GitHub token with read-only Contents access to `tcarmody/style` |
+| `RAILWAY_TOKEN` | secret | A Railway project token for the production environment |
+| `RAILWAY_SERVICE` | variable | The name of the backend's Railway service |
+
+Until all three are set the workflow does nothing and Railway's own auto-deploy carries on. Once the workflow has deployed, turn that auto-deploy off (Railway service → Settings → Source → disconnect the repository), or each push deploys twice and the second build has no style tool. The backend's startup log says `Style fixes: on` when the tool is in the image.
 
 To manually trigger a redeploy:
 1. Railway dashboard → your service → **Deployments**

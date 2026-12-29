@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
+from . import house_style
 from .config import config, state
 from .database import Database
 from .search import SearchIndex
@@ -65,6 +66,9 @@ async def lifespan(app: FastAPI):
     if state.db is None:
         state.db = Database(config.DB_PATH)
         state.cache = create_cache(config.CACHE_DIR)
+
+        # Say in the log whether summaries and briefs will get the style tool's fixes
+        logger.info("Style fixes: %s", "on" if house_style.available() else "off")
 
         # Initialize Tantivy search index and attach it immediately. If it's
         # behind the DB we do NOT rebuild on startup by default: on a

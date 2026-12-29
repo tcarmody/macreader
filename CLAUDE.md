@@ -28,7 +28,7 @@ Code shared with Composer lives in [datapoints-common](https://github.com/tcarmo
 - `dpcommon-macapp`: the Mac app build tool behind `make app`.
 - `docs/MACUX.md`: the Mac UI, UX, and accessibility guide. Read it, and [MACAPP.md](MACAPP.md) for this app's decisions, before adding UI to the Mac app.
 
-The style guide itself, and the tool that applies it, live in the private [style](https://github.com/tcarmody/style) repository, here as the `vendor/style` submodule (`git submodule update --init`, which `make setup` runs). `backend/house_style.py` runs the tool's automatic fixes (`batchstyle.autofix`, Data Points profile, no model) over every summary and brief. The submodule is optional: it is loaded from the checkout, not installed, so CI and the Railway build, which don't fetch it, leave copy as the model wrote it. A guide rule that changes is changed in three places: the guide and rules in style, `HOUSE_STYLE` in datapoints-common, and the submodule pin here.
+The style guide itself, and the tool that applies it, live in the private [style](https://github.com/tcarmody/style) repository, here as the `vendor/style` submodule (`git submodule update --init`, which `make setup` runs). `backend/house_style.py` runs the tool's automatic fixes (`batchstyle.autofix`, Data Points profile, no model) over every summary and brief. The submodule is optional: it is loaded from the checkout, not installed, so a run without it (CI, or a Railway build made from the bare GitHub source) leaves copy as the model wrote it. `.github/workflows/deploy-backend.yml` deploys with the submodule checked out, and the Dockerfile copies the tool in when the build context has it; the backend logs `Style fixes: on` or `off` at startup. A guide rule that changes is changed in three places: the guide and rules in style, `HOUSE_STYLE` in datapoints-common, and the submodule pin here.
 
 A change to any of these is made in that repo, released as a new tag, then picked up here by bumping the tag and running `uv lock`. Its README explains how to develop against a local checkout.
 
@@ -52,7 +52,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 - Backend tests: `uv run pytest backend/tests/ -v` (or `make test`)
 - Web dev server: `cd web && npm run dev` (runs on localhost:3000)
 - Swift app: `make app` (build + sign), then `make app-run`. Builds with SwiftPM, meant for the standalone Command Line Tools; since CLT 27.2 SwiftUI's macro plugin ships only with Xcode, so the tool switches to an installed Xcode when the CLT lack it (details in BUILDING.md). Built by `dpcommon-macapp`, configured in `[tool.dpcommon.macapp]` in `pyproject.toml`. See `app/Reader/BUILDING.md`.
-- Deploy: Railway builds `Dockerfile` (Python 3.14 + `uv sync --frozen`), per `railway.json`.
+- Deploy: Railway builds `Dockerfile` (Python 3.14 + `uv sync --frozen`), per `railway.json`. `.github/workflows/deploy-backend.yml` uploads the checkout, style submodule included, with `railway up` once its secrets are set (see DEPLOYMENT.md).
 
 ## Architecture Patterns
 

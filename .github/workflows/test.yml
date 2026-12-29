@@ -10,6 +10,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The deploy workflow runs these first
+  workflow_call:
 
 concurrency:
   group: test-${{ github.ref }}

@@ -10,3 +10,6 @@ app
 .env
 .env.*
 !.env.example
+
+# A submodule keeps its .git as a file inside its folder
+**/.git
