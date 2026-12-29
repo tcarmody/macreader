@@ -20,6 +20,7 @@ from dpcommon import summarize as shared
 from dpcommon.llm import LLMProvider, AnthropicProvider
 from dpcommon.llm import ModelTier
 
+from . import house_style
 from .extractors import strip_html_if_present
 
 if TYPE_CHECKING:
@@ -387,11 +388,12 @@ class Summarizer:
     def _parse_response(self, text: str, model: Model, title: str = "", url: str = "") -> Summary:
         """Parse LLM response (JSON, or the older prose format) into structured Summary."""
         parsed = shared.parse_summary(text, title)
+        # The style tool's automatic fixes, on the draft and the critic's revision alike
         return Summary(
             title=title,
-            one_liner=parsed.headline,
-            full_summary=parsed.summary,
-            key_points=parsed.key_points,
+            one_liner=house_style.apply(parsed.headline),
+            full_summary=house_style.apply(parsed.summary),
+            key_points=[house_style.apply(point) for point in parsed.key_points],
             model_used=model,
             cached=False
         )

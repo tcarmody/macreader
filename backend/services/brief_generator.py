@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from .. import house_style
 from ..extractors import strip_html_if_present
+from dpcommon.summarize import HOUSE_STYLE
 from dpcommon.llm import LLMProvider, AnthropicProvider
 from dpcommon.llm import ModelTier
 
@@ -58,7 +60,12 @@ _TECHNICAL_TERMS = [
 
 # ─── System prompt (static, cacheable) ───────────────────────────────────────
 
-SYSTEM_PROMPT = """You are an expert newsletter editor writing concise, compelling briefs for busy readers. Your briefs are direct, clear, and ready to paste into a newsletter without editing."""
+# The briefs go to Composer and into an issue of Data Points, so they carry the same
+# house style block as the summary prompts (the sentence rules of the Data Points
+# style guide, kept in dpcommon).
+SYSTEM_PROMPT = """You are an expert newsletter editor writing concise, compelling briefs for busy readers. Your briefs are direct, clear, and ready to paste into a newsletter without editing.
+
+""" + HOUSE_STYLE
 
 # ─── Instruction prompts per (length, tone) ──────────────────────────────────
 # These are static (cacheable with Anthropic). The dynamic part (article content)
@@ -230,7 +237,8 @@ class BriefGenerator:
                 ),
             )
 
-        content_out = response.text.strip()
+        # The style tool's automatic fixes, as on summaries (backend/house_style.py)
+        content_out = house_style.apply(response.text.strip())
         logger.debug(
             "Brief generated: article_id=%d length=%s tone=%s model=%s tokens=%d",
             article_id, length.value, tone.value, response.model,

@@ -39,6 +39,10 @@ dependencies = [
     "exa-py>=1.1.0",
     "tenacity>=9.0.0",         # Retry logic with exponential backoff
 
+    # The style tool (the vendor/style submodule, loaded by backend/house_style.py when it
+    # is checked out) reads its rules from YAML
+    "PyYAML>=6.0",
+
     # JS rendering (optional at runtime: ENABLE_JS_RENDER, plus `playwright install chromium`)
     "playwright>=1.49.0",
 ]
@@ -53,7 +57,7 @@ dev = [
 package = false
 
 [tool.uv.sources]
-dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" }
+dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/1fcdc39db0c910049f81e7a5eb0deeb77ec5e92d.tar.gz" }
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

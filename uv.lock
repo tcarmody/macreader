@@ -519,6 +519,7 @@ dependencies = [
     { name = "python-docx" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
+    { name = "pyyaml" },
     { name = "slowapi" },
     { name = "tantivy" },
     { name = "tenacity" },
@@ -538,7 +539,7 @@ requires-dist = [
     { name = "authlib", specifier = ">=1.4.0" },
     { name = "beautifulsoup4", specifier = ">=4.14.0" },
     { name = "brotli", specifier = ">=1.1.0" },
-    { name = "dpcommon", extras = ["openai", "google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" },
+    { name = "dpcommon", extras = ["openai", "google"], url = "https://github.com/tcarmody/datapoints-common/archive/1fcdc39db0c910049f81e7a5eb0deeb77ec5e92d.tar.gz" },
     { name = "exa-py", specifier = ">=1.1.0" },
     { name = "fastapi", specifier = ">=0.127.0" },
     { name = "feedparser", specifier = ">=6.0.12" },
@@ -551,6 +552,7 @@ requires-dist = [
     { name = "python-docx", specifier = ">=1.1.0" },
     { name = "python-dotenv", specifier = ">=1.2.1" },
     { name = "python-multipart", specifier = ">=0.0.20" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "tantivy", specifier = ">=0.22.0" },
     { name = "tenacity", specifier = ">=9.0.0" },
@@ -611,13 +613,13 @@ wheels = [
 
 [[package]]
 name = "dpcommon"
-version = "0.7.0"
-source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" }
+version = "0.8.0"
+source = { url = "https://github.com/tcarmody/datapoints-common/archive/1fcdc39db0c910049f81e7a5eb0deeb77ec5e92d.tar.gz" }
 dependencies = [
     { name = "anthropic" },
     { name = "pydantic" },
 ]
-sdist = { hash = "sha256:d0172b9bcfcc69fae6192426b4c86fae383af6a6e810a7488a3522a88cc7c46b" }
+sdist = { hash = "sha256:be4116aefc76de9eaff7938fe7022988ee87ef272d58bc266dfe045e7e220c6d" }
 
 [package.optional-dependencies]
 google = [
