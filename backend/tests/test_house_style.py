@@ -54,9 +54,15 @@ def shouting(monkeypatch):
 def test_applies_the_data_points_fixes():
     assert house_style.apply(DRAFT["summary"]) == (
         "Nvidia released a card with 24GB of memory in the U.S. The company said it was "
-        '30% faster and quoted a partner: "we tested 3 cards in the US." '
+        "30% faster and quoted a partner: “we tested 3 cards in the US.” "
         "It costs $3 per million input tokens to run the bundled model."
     )
+
+
+@needs_tool
+def test_sets_straight_quotes_and_apostrophes_curly():
+    assert house_style.apply("OpenAI's model \"won't ship\" this year, the company said.") == (
+        "OpenAI’s model “won’t ship” this year, the company said.")
 
 
 @needs_tool
