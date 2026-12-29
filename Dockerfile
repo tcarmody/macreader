@@ -22,6 +22,21 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Application code (the importable `backend` package).
 COPY backend ./backend
 
+# The style tool, when the build context has it: the vendor/style submodule, from a private
+# repository. The deploy workflow checks it out; a build from the bare GitHub source doesn't
+# have it. backend/house_style.py loads it from here, and without it summaries and briefs are
+# left as the model wrote them. So this copies it if it is there and never fails the build.
+RUN --mount=type=bind,source=.,target=/src \
+    if [ -f /src/vendor/style/batchstyle/autofix.py ]; then \
+      mkdir -p vendor/style \
+      && cp -r /src/vendor/style/batchstyle /src/vendor/style/rules /src/vendor/style/profiles \
+               /src/vendor/style/principles /src/vendor/style/guides /src/vendor/style/data \
+               vendor/style/ \
+      && echo "Style tool included."; \
+    else \
+      echo "No vendor/style in the build context: building without the style fixes."; \
+    fi
+
 # SQLite and the search index live on the Railway Volume mounted at /app/data
 # (DB_PATH=/app/data/articles.db; see DEPLOYMENT.md).
 ENV PATH="/app/.venv/bin:$PATH" \

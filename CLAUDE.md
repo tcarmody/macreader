@@ -22,11 +22,13 @@ There is no `requirements.txt`. The Mac app starts its local backend from `.venv
 Code shared with Composer lives in [datapoints-common](https://github.com/tcarmody/datapoints-common), installed as `dpcommon` and pinned by tag in `[tool.uv.sources]`:
 
 - `dpcommon.llm`: the LLM provider layer (Anthropic, OpenAI, Google). Import providers from here; there is no `backend/providers/`.
-- `dpcommon.summarize`: the summary prompts, request, and parser (see Summarizer below).
+- `dpcommon.summarize`: the summary prompts, request, and parser (see Summarizer below). `HOUSE_STYLE` is the sentence rules of the Data Points style guide; the summary prompts and the brief generator's system prompt both carry it.
 - `dpcommon.fetch`: the SSRF guard behind `backend/url_validator.py`.
 - `dpcommon.ingest`: the ingest contract for promoting articles to Composer (`backend/composer_client.py` builds `IngestItem`). Promotion sends the article's stored newsletter briefs too; Composer compiles collections with them.
 - `dpcommon-macapp`: the Mac app build tool behind `make app`.
 - `docs/MACUX.md`: the Mac UI, UX, and accessibility guide. Read it, and [MACAPP.md](MACAPP.md) for this app's decisions, before adding UI to the Mac app.
+
+The style guide itself, and the tool that applies it, live in the private [style](https://github.com/tcarmody/style) repository, here as the `vendor/style` submodule (`git submodule update --init`, which `make setup` runs). `backend/house_style.py` runs the tool's automatic fixes (`batchstyle.autofix`, Data Points profile, no model) over every summary and brief. The submodule is optional: it is loaded from the checkout, not installed, so a run without it (CI, or a Railway build made from the bare GitHub source) leaves copy as the model wrote it. `.github/workflows/deploy-backend.yml` deploys with the submodule checked out, and the Dockerfile copies the tool in when the build context has it; the backend logs `Style fixes: on` or `off` at startup. A guide rule that changes is changed in three places: the guide and rules in style, `HOUSE_STYLE` in datapoints-common, and the submodule pin here.
 
 A change to any of these is made in that repo, released as a new tag, then picked up here by bumping the tag and running `uv lock`. Its README explains how to develop against a local checkout.
 
@@ -50,7 +52,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 - Backend tests: `uv run pytest backend/tests/ -v` (or `make test`)
 - Web dev server: `cd web && npm run dev` (runs on localhost:3000)
 - Swift app: `make app` (build + sign), then `make app-run`. Builds with SwiftPM, meant for the standalone Command Line Tools; since CLT 27.2 SwiftUI's macro plugin ships only with Xcode, so the tool switches to an installed Xcode when the CLT lack it (details in BUILDING.md). Built by `dpcommon-macapp`, configured in `[tool.dpcommon.macapp]` in `pyproject.toml`. See `app/Reader/BUILDING.md`.
-- Deploy: Railway builds `Dockerfile` (Python 3.14 + `uv sync --frozen`), per `railway.json`.
+- Deploy: Railway builds `Dockerfile` (Python 3.14 + `uv sync --frozen`), per `railway.json`. `.github/workflows/deploy-backend.yml` uploads the checkout, style submodule included, with `railway up` once its secrets are set (see DEPLOYMENT.md).
 
 ## Architecture Patterns
 
@@ -63,7 +65,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
 - **Tiered caching**: Memory LRU + disk cache in `backend/cache.py`
 - **Full-text search**: Tantivy (Rust-based, via `tantivy-py`) as primary; SQLite FTS5 as fallback. Kept in sync on every article write, but **not** rebuilt on startup — a full rebuild runs only via `POST /admin/search/rebuild` or with `SEARCH_REBUILD_ON_START=true` (off by default; a large rebuild can fill the volume and wedge SQLite). The index directory is version-stamped, so a schema change discards it and search silently degrades to FTS5 until a rebuild runs. Matching layers: `en_stem` stemming, `phrase_prefix` on the trailing term, and fuzzy against the unstemmed `keywords_raw` field. See DOCTRINE.md for rationale.
 - **Site extractors**: Per-site content extraction in `backend/site_extractors/`; auto-detected from URL. Generic pages go through trafilatura; when its result is mostly links (it sometimes picks a page's related-stories block over the article), `Fetcher._recover_article` retries without related blocks, then takes the page's largest run of paragraphs
-- **Summarizer**: Two-pass critic pipeline in `backend/summarizer.py` (generate → critic for articles >2,000 words and newsletters, plus a `CRITIC_SAMPLE_RATE` share of the rest; each run is recorded in `critic_runs`). The prompts, request, and parser are `dpcommon.summarize`, shared with Composer: edit the prompts in datapoints-common.
+- **Summarizer**: Two-pass critic pipeline in `backend/summarizer.py` (generate → critic for articles >2,000 words and newsletters, plus a `CRITIC_SAMPLE_RATE` share of the rest; each run is recorded in `critic_runs`). The prompts, request, and parser are `dpcommon.summarize`, shared with Composer: edit the prompts in datapoints-common. Each parsed summary (headline, summary, key points) then gets the style tool's automatic fixes through `backend/house_style.py`, as do newsletter briefs.
 - **Background tasks**: FastAPI `BackgroundTasks` for related-link fetching and summarization; `backend/tasks.py` for task functions
 
 ### Web Frontend
@@ -142,6 +144,7 @@ Tests use pytest with pytest-asyncio. Test files in `backend/tests/`:
 - `test_article_routes.py`, `test_feed_routes.py`, `test_summarization_routes.py`, etc.
 - `test_summarizer.py` — two-pass critic pipeline tests with `MockProvider` (no API keys needed)
 - `test_related_links.py` — Exa search service unit tests
+- `test_house_style.py` — the style fixes on summaries and briefs; tests that run the real tool skip without the `vendor/style` submodule
 - `test_auto_digest.py`, `test_brief_generator.py`, `test_story_groups.py` — newsletter pipeline tests
 - `test_feed_visibility.py` — admin vs. reader feed/article visibility
 - Fixtures in `conftest.py` provide in-memory test database and test client

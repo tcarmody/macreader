@@ -5,6 +5,10 @@
 # `brew install uv`.
 setup:
 	uv sync
+	@# The style tool (private repository): summaries and briefs get its automatic fixes
+	@# when it is checked out, and are left as written when it isn't (backend/house_style.py).
+	@git submodule update --init vendor/style || \
+		echo "No access to the style repository: skipping the style fixes."
 	mkdir -p data
 	@echo "Setup complete. Secrets come from Railway (railway login && railway link),"
 	@echo "or copy .env.example to .env to work without it."

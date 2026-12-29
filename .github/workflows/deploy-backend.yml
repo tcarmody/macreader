@@ -1,0 +1,94 @@
+# Deploys the backend to Railway on pushes to main, with the style tool in the image.
+#
+# Railway's own GitHub integration builds from the GitHub source without submodules, and
+# vendor/style is a submodule of a private repository, so a build made that way has no style
+# tool and leaves summaries and briefs as the model wrote them. This workflow checks the
+# repository out with its submodules and uploads the result with `railway up`, which builds it
+# with the Dockerfile as before. Once it is deploying, turn off the Railway service's own
+# auto-deploy from GitHub, or each push deploys twice and the second build has no style tool.
+#
+# It runs the test workflow first and deploys only if the tests pass.
+#
+# Needs, in the repository's Actions settings:
+#   secret   STYLE_REPO_TOKEN  a fine-grained token with read-only Contents access to tcarmody/style
+#   secret   RAILWAY_TOKEN     a Railway project token for the production environment
+#   variable RAILWAY_SERVICE   the name of the backend's Railway service
+#
+# Until all three are set the deploy job says so and does nothing, and Railway's own
+# auto-deploy carries on as before.
+
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    # Only what goes into the image. The Mac and web apps don't.
+    paths:
+      - backend/**
+      - vendor/style
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - railway.json
+      - .github/workflows/deploy-backend.yml
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the one in flight rather than cancelling it.
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the settings this needs
+        id: settings
+        env:
+          STYLE_REPO_TOKEN: ${{ secrets.STYLE_REPO_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: |
+          missing=""
+          [ -n "$STYLE_REPO_TOKEN" ] || missing="$missing STYLE_REPO_TOKEN"
+          [ -n "$RAILWAY_TOKEN" ] || missing="$missing RAILWAY_TOKEN"
+          [ -n "$RAILWAY_SERVICE" ] || missing="$missing RAILWAY_SERVICE"
+          if [ -n "$missing" ]; then
+            echo "::notice::Not deploying from here: not set:$missing. Railway's own auto-deploy still applies."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out with submodules
+        if: steps.settings.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+          token: ${{ secrets.STYLE_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Confirm the style tool is present
+        if: steps.settings.outputs.ready == 'true'
+        run: test -f vendor/style/batchstyle/autofix.py
+
+      - name: Install the Railway CLI
+        if: steps.settings.outputs.ready == 'true'
+        run: npm install --global @railway/cli@5
+
+      - name: Deploy
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: railway up --ci --service "$RAILWAY_SERVICE"
