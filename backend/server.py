@@ -12,6 +12,7 @@ FastAPI application providing endpoints for:
 import asyncio
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -67,8 +68,14 @@ async def lifespan(app: FastAPI):
         state.db = Database(config.DB_PATH)
         state.cache = create_cache(config.CACHE_DIR)
 
-        # Say in the log whether summaries and briefs will get the style tool's fixes
-        logger.info("Style fixes: %s", "on" if house_style.available() else "off")
+        # Say in the log whether summaries and briefs will get the style tool's fixes. Loading
+        # the tool takes about a second, so it happens off the startup path: the health check
+        # shouldn't wait on it.
+        threading.Thread(
+            target=lambda: logger.info(
+                "Style fixes: %s", "on" if house_style.available() else "off"),
+            name="style-tool-load", daemon=True,
+        ).start()
 
         # Initialize Tantivy search index and attach it immediately. If it's
         # behind the DB we do NOT rebuild on startup by default: on a
