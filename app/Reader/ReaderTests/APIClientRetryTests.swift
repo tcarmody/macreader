@@ -12,21 +12,41 @@ final class ScriptedURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var replies: [Reply] = []
     nonisolated(unsafe) private static var seen: [String] = []
+    nonisolated(unsafe) private static var sent: [Data] = []
 
     static func script(_ newReplies: [Reply]) {
         lock.withLock {
             replies = newReplies
             seen = []
+            sent = []
         }
     }
 
     static var requests: [String] { lock.withLock { seen } }
+    /// The body of each request, empty where there was none.
+    static var bodies: [Data] { lock.withLock { sent } }
+
+    /// URLSession hands a protocol the body as a stream, never as `httpBody`.
+    private static func body(of request: URLRequest) -> Data {
+        guard let stream = request.httpBodyStream else { return request.httpBody ?? Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { return data }
+            data.append(contentsOf: buffer[..<count])
+        }
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        let body = Self.body(of: request)
         let reply: Reply = Self.lock.withLock {
+            Self.sent.append(body)
             Self.seen.append("\(request.httpMethod ?? "GET") \(request.url?.path ?? "")")
             return Self.replies.isEmpty ? .status(500, "no reply scripted") : Self.replies.removeFirst()
         }

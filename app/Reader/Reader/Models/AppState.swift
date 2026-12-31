@@ -39,7 +39,11 @@ class AppState: ObservableObject {
 
     @Published var feeds: [Feed] = []
     @Published var articles: [Article] = []
-    @Published var selectedFilter: ArticleFilter = .all
+    @Published var selectedFilter: ArticleFilter = .all {
+        didSet {
+            if oldValue.leavesSearchText(searchQuery, movingTo: selectedFilter) { searchQuery = "" }
+        }
+    }
     @Published var selectedArticle: Article?
     @Published var selectedArticleDetail: ArticleDetail?
     @Published var searchQuery: String = ""
@@ -49,6 +53,7 @@ class AppState: ObservableObject {
     @Published var searchScopeIsGlobal: Bool = true
     @Published var currentTopics: [TopicInfo] = []
     @Published var savedSearches: [SavedSearch] = []
+    @Published var isPinningSearch: Bool = false
     @Published var isLoading: Bool = false
     @Published var error: String?
 

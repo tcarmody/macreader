@@ -3,6 +3,7 @@ import DPUI
 
 /// Header for the Pinned Searches section with collapse toggle
 struct SavedSearchesHeader: View {
+    let count: Int
     let isCollapsed: Bool
     let onToggle: () -> Void
 
@@ -22,11 +23,18 @@ struct SavedSearchesHeader: View {
                     .foregroundStyle(.primary)
 
                 Spacer(minLength: 4)
+
+                Text("\(count)")
+                    .paneFont(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
             .padding(.trailing, 12)
             .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Pinned Searches, \(count)")
+        .accessibilityValue(isCollapsed ? "Collapsed" : "Expanded")
         .padding(.bottom, 4)
     }
 }

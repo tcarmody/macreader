@@ -46,60 +46,22 @@ struct FeedListView: View {
                 FilterRow(filter: .summarized, count: nil)
             }
 
-            // Saved Searches section
+            // Pinned Searches section (saved searches; DOCTRINE.md, "Save vs. Pin")
             if !appState.savedSearches.isEmpty {
                 Section {
                     if !appState.collapsedCategories.contains("Pinned Searches") {
                         ForEach(appState.savedSearches) { saved in
-                            let isSelected: Bool = {
-                                if case .savedSearch(let id, _) = appState.selectedFilter {
-                                    return id == saved.id
-                                }
-                                return false
-                            }()
-                            HStack {
-                                Button {
-                                    Task { await appState.activateSavedSearch(saved) }
-                                } label: {
-                                    HStack {
-                                        Image(systemName: "pin.fill")
-                                            .foregroundStyle(.secondary)
-                                            .paneFont(.caption)
-                                        Text(saved.name)
-                                            .lineLimit(1)
-                                        Spacer()
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .listRowBackground(isSelected ? Color.accentColor.opacity(0.1) : nil)
-
-                                Button {
-                                    Task { await appState.deleteSavedSearch(id: saved.id) }
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .paneFont(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .buttonStyle(.plain)
-                                .opacity(0)
-                                .overlay(
-                                    // Only show delete on hover via .onHover is complex; keep always-visible at low opacity
-                                    // and use context menu as primary delete surface
-                                    EmptyView()
-                                )
-                                .helpLabel("Remove saved search")
-                            }
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    Task { await appState.deleteSavedSearch(id: saved.id) }
-                                } label: {
-                                    Label("Remove", systemImage: "trash")
-                                }
-                            }
+                            SavedSearchRow(
+                                saved: saved,
+                                onOpen: { appState.openSavedSearch(saved) },
+                                onUnpin: { Task { await appState.deleteSavedSearch(id: saved.id) } }
+                            )
+                            .tag(saved.filter)
                         }
                     }
                 } header: {
                     SavedSearchesHeader(
+                        count: appState.savedSearches.count,
                         isCollapsed: appState.collapsedCategories.contains("Pinned Searches"),
                         onToggle: { appState.toggleCategoryCollapsed("Pinned Searches") }
                     )
@@ -298,7 +260,12 @@ struct FeedListView: View {
 
             // Reload articles for the new filter
             Task {
-                await appState.reloadArticles()
+                if case .savedSearch(let id, _) = newValue,
+                   let saved = appState.savedSearches.first(where: { $0.id == id }) {
+                    await appState.runSavedSearch(saved)
+                } else {
+                    await appState.reloadArticles()
+                }
             }
         }
         .onAppear {
