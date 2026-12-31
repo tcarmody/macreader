@@ -1,6 +1,9 @@
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useAppStore } from '@/store/app-store'
-import { useArticles, useMarkArticleRead, useToggleBookmark, useRefreshFeeds } from '@/hooks/use-queries'
+import { useMarkArticleRead, useToggleBookmark, useRefreshFeeds } from '@/hooks/use-queries'
+import { useArticleList } from '@/hooks/use-article-list'
+import { neighbor, nextUnread } from '@/lib/article-list'
+import type { Article } from '@/types'
 
 interface UseKeyboardShortcutsOptions {
   onOpenSettings?: () => void
@@ -11,49 +14,41 @@ interface UseKeyboardShortcutsOptions {
 
 export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions = {}) {
   const {
-    selectedFilter,
     selectedArticleId,
     setSelectedArticleId,
     setIsSearching,
     setSearchQuery,
+    toggleInspector,
   } = useAppStore()
 
-  const { data: articlesData } = useArticles(selectedFilter)
-  const articles = articlesData?.pages.flat() ?? []
+  // The list as shown: its sort, grouping, search results and story threads.
+  const { articles } = useArticleList()
   const markRead = useMarkArticleRead()
   const toggleBookmark = useToggleBookmark()
   const refreshFeeds = useRefreshFeeds()
 
-  // Get current article index
-  const currentIndex = selectedArticleId
-    ? articles.findIndex((a) => a.id === selectedArticleId)
-    : -1
+  const open = (article: Article | undefined) => {
+    if (!article) return
+    setSelectedArticleId(article.id)
+    if (!article.is_read) {
+      markRead.mutate({ articleId: article.id, isRead: true })
+    }
+  }
 
   // Navigation - j (next article)
-  useHotkeys('j', () => {
-    if (articles.length > 0) {
-      const nextIndex = Math.min(currentIndex + 1, articles.length - 1)
-      if (nextIndex >= 0) {
-        const article = articles[nextIndex]
-        setSelectedArticleId(article.id)
-        if (!article.is_read) {
-          markRead.mutate({ articleId: article.id, isRead: true })
-        }
-      }
-    }
-  }, { preventDefault: true }, [articles, currentIndex, setSelectedArticleId, markRead])
+  useHotkeys('j', () => open(neighbor(articles, selectedArticleId, 1)),
+    { preventDefault: true }, [articles, selectedArticleId, setSelectedArticleId, markRead])
 
   // Navigation - k (previous article)
-  useHotkeys('k', () => {
-    if (articles.length > 0) {
-      const prevIndex = Math.max(currentIndex - 1, 0)
-      const article = articles[prevIndex]
-      setSelectedArticleId(article.id)
-      if (!article.is_read) {
-        markRead.mutate({ articleId: article.id, isRead: true })
-      }
-    }
-  }, { preventDefault: true }, [articles, currentIndex, setSelectedArticleId, markRead])
+  useHotkeys('k', () => open(neighbor(articles, selectedArticleId, -1)),
+    { preventDefault: true }, [articles, selectedArticleId, setSelectedArticleId, markRead])
+
+  // Navigation - n (next unread, wrapping to the top)
+  useHotkeys('n', () => open(nextUnread(articles, selectedArticleId)),
+    { preventDefault: true }, [articles, selectedArticleId, setSelectedArticleId, markRead])
+
+  // View - i (show or hide the inspector)
+  useHotkeys('i', () => toggleInspector(), { preventDefault: true }, [toggleInspector])
 
   // Navigation - g (go to first article)
   useHotkeys('g', () => {

@@ -270,7 +270,7 @@ function AppContent() {
         </Panel>
         <ResizeHandle />
         <Panel id="detail" minSize={360}>
-          <ArticleDetail />
+          <ArticleDetail inspector />
         </Panel>
       </Group>
     ) : (

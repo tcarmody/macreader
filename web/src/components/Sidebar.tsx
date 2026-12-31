@@ -767,6 +767,8 @@ export function Sidebar({ onOpenSettings, onAddFeed, onManageFeeds, onOpenHelp }
           {[
             ['Next article', 'j'],
             ['Previous article', 'k'],
+            ['Next unread', 'n'],
+            ['Show or hide inspector', 'i'],
             ['Toggle read', 'm'],
             ['Toggle bookmark', 's'],
             ['Open in browser', 'o'],
