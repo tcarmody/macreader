@@ -129,6 +129,8 @@ struct RSSReaderApp: App {
                 Button("Next Unread") { appState.navigateToNextUnread() }
                     .keyboardShortcut("]", modifiers: [.command, .option])
                     .disabled(!appState.hasNextUnread)
+
+                savedSearchCommands
             }
 
             // View menu
@@ -619,6 +621,27 @@ struct RSSReaderApp: App {
     }
 
     // MARK: - OPML Export
+
+    /// Go > Pin Search, Unpin Search and Pinned Searches.
+    @ViewBuilder
+    private var savedSearchCommands: some View {
+        Divider()
+        Button("Pin Search") { Task { await appState.pinCurrentSearch() } }
+            .keyboardShortcut(.pinSearch)
+            .disabled(!appState.canPinSearch)
+        Button("Unpin Search") {
+            if let saved = appState.currentSavedSearch {
+                Task { await appState.deleteSavedSearch(id: saved.id) }
+            }
+        }
+        .disabled(appState.showLibrary || appState.currentSavedSearch == nil)
+        Menu("Pinned Searches") {
+            ForEach(appState.savedSearches) { saved in
+                Button(saved.name) { appState.openSavedSearch(saved) }
+            }
+        }
+        .disabled(appState.savedSearches.isEmpty)
+    }
 
     /// View > Group by Story: same-event articles fold into one row with a
     /// count and a disclosure chevron. Off by default.

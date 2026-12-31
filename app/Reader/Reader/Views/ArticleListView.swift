@@ -83,18 +83,14 @@ struct ArticleListView: View {
                     }
                     .helpLabel(appState.searchIncludeSummaries ? "Searching in AI summaries (click to exclude)" : "Not searching in summaries (click to include)")
 
-                    let alreadySaved = appState.savedSearches.contains {
-                        $0.query == appState.searchQuery && $0.includeSummaries == appState.searchIncludeSummaries
-                    }
+                    let isPinned = appState.currentSavedSearch != nil
                     Button {
-                        if !alreadySaved {
-                            Task { await appState.saveCurrentSearch(name: appState.searchQuery) }
-                        }
+                        Task { await appState.pinCurrentSearch() }
                     } label: {
-                        Label("Pin Search", systemImage: alreadySaved ? "pin.fill" : "pin")
+                        Label("Pin Search", systemImage: isPinned ? "pin.fill" : "pin")
                     }
-                    .disabled(alreadySaved)
-                    .helpLabel(alreadySaved ? "Search already pinned" : "Pin this search")
+                    .disabled(!appState.canPinSearch)
+                    .helpLabel(isPinned ? "Search already pinned" : "Pin this search (⌥⌘P)")
                 }
 
                 // The list's verb: Next Unread (BLUESKY.md). Refresh is on the
@@ -204,7 +200,7 @@ struct ArticleListView: View {
                 }
 
                 // Load more row for pagination
-                if appState.hasMoreArticles {
+                if appState.hasMoreArticles && !appState.isSearchActive {
                     loadMoreRow
                 }
             }

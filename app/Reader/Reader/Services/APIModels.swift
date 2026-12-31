@@ -16,6 +16,16 @@ struct SavedSearch: Codable, Identifiable, Hashable, Sendable {
         case lastUsedAt = "last_used_at"
         case createdAt = "created_at"
     }
+
+    /// The sidebar selection that shows this search.
+    var filter: ArticleFilter { .savedSearch(id, query) }
+
+    /// Whether this is the search the user is looking at. The same words with
+    /// and without summaries are two searches, as in the web app.
+    func matches(query: String, includeSummaries: Bool) -> Bool {
+        self.query == query.trimmingCharacters(in: .whitespacesAndNewlines)
+            && self.includeSummaries == includeSummaries
+    }
 }
 
 struct SavedSearchCreate: Encodable {
@@ -125,7 +135,11 @@ enum JSONHelper {
     private static let encoder = JSONEncoder()
 
     static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        try decoder.decode(type, from: data)
+        // A 204 has no body, which JSONDecoder rejects.
+        if data.isEmpty, let empty = EmptyResponse(success: nil, message: nil) as? T {
+            return empty
+        }
+        return try decoder.decode(type, from: data)
     }
 
     static func encode<T: Encodable>(_ value: T) throws -> Data {

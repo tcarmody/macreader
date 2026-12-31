@@ -39,6 +39,8 @@ extension KeyboardShortcut {
     static let sendToComposer = KeyboardShortcut("p", modifiers: [.command, .shift])
     /// ⇧⌘' is Mail's chord for raising the quote level.
     static let quoteToDraft = KeyboardShortcut("'", modifiers: [.command, .shift])
+    /// Go > Pin Search. ⇧⌘P is Send to Composer.
+    static let pinSearch = KeyboardShortcut("p", modifiers: [.command, .option])
 }
 
 /// Manages vim-style keyboard navigation for the article list

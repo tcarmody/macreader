@@ -31,8 +31,15 @@ extension AppState {
             return try await apiClient.getArticles(feedId: id, hideDuplicates: hideDupes, limit: limit, offset: offset)
         case .topic:
             return try await apiClient.getArticles(hideDuplicates: hideDupes, limit: limit, offset: offset)
-        case .savedSearch(_, let query):
-            return try await apiClient.search(query: query, limit: limit, includeSummaries: searchIncludeSummaries)
+        case .savedSearch(let id, let query):
+            // At launch the restored selection arrives before the list does.
+            if savedSearches.isEmpty { await loadSavedSearches() }
+            // With the search open in the field, the toolbar's summaries toggle wins.
+            let saved = searchQuery.isEmpty ? savedSearches.first { $0.id == id } : nil
+            return try await apiClient.search(
+                query: query, limit: limit,
+                includeSummaries: saved?.includeSummaries ?? searchIncludeSummaries
+            )
         }
     }
 
@@ -59,7 +66,8 @@ extension AppState {
 
     /// Load more articles for infinite scroll pagination
     func loadMoreArticles() async {
-        guard !isLoadingMore && hasMoreArticles else { return }
+        // Search returns one page; another would repeat it or add unrelated articles.
+        guard !isLoadingMore && hasMoreArticles && !isSearchActive else { return }
 
         isLoadingMore = true
         defer { isLoadingMore = false }
@@ -419,15 +427,38 @@ extension AppState {
         }
     }
 
-    func saveCurrentSearch(name: String) async {
-        guard searchQuery.count >= 2 else { return }
+    /// The pinned search on screen: the one matching the search field, or the
+    /// sidebar selection when the field is empty.
+    var currentSavedSearch: SavedSearch? {
+        if searchQuery.isEmpty, case .savedSearch(let id, _) = selectedFilter {
+            return savedSearches.first { $0.id == id }
+        }
+        return savedSearches.first {
+            $0.matches(query: searchQuery, includeSummaries: searchIncludeSummaries)
+        }
+    }
+
+    /// Pinned searches cover articles only, so there is nothing to pin in the Library.
+    var canPinSearch: Bool {
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !showLibrary && searchScope == .articles && !isPinningSearch
+            && query.count >= Self.minSearchQueryLength && currentSavedSearch == nil
+    }
+
+    func pinCurrentSearch() async {
+        guard canPinSearch else { return }
+        isPinningSearch = true
+        defer { isPinningSearch = false }
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let saved = try await apiClient.createSavedSearch(
-                name: name,
-                query: searchQuery,
+                name: query,
+                query: query,
                 includeSummaries: searchIncludeSummaries
             )
-            savedSearches.insert(saved, at: 0)
+            savedSearches.append(saved)
+            // Take the server's order, which the web app shows too.
+            await loadSavedSearches()
         } catch {
             self.error = error.localizedDescription
         }
@@ -436,24 +467,42 @@ extension AppState {
     func deleteSavedSearch(id: Int) async {
         do {
             try await apiClient.deleteSavedSearch(id: id)
-            savedSearches.removeAll { $0.id == id }
+        } catch APIError.serverError(404, _) {
+            // Already unpinned, perhaps in the web app.
         } catch {
             self.error = error.localizedDescription
+            return
+        }
+        savedSearches.removeAll { $0.id == id }
+        if case .savedSearch(id, _) = selectedFilter { selectedFilter = .all }
+    }
+
+    /// Opens a pinned search from a click or the menu. Selecting it is enough:
+    /// the sidebar runs whatever becomes selected. If it is selected already,
+    /// run it again, since the search field may have been edited since.
+    func openSavedSearch(_ saved: SavedSearch) {
+        if selectedFilter == saved.filter {
+            Task { await runSavedSearch(saved) }
+        } else {
+            selectedFilter = saved.filter
         }
     }
 
-    func activateSavedSearch(_ saved: SavedSearch) async {
-        searchQuery = saved.query
+    /// Fills the search field from a pinned search that is now selected, and runs it.
+    func runSavedSearch(_ saved: SavedSearch) async {
+        searchScope = .articles
         searchIncludeSummaries = saved.includeSummaries
-        selectedFilter = .savedSearch(saved.id, saved.query)
+        searchQuery = saved.query
         await search(query: saved.query)
-        // Update recency in background
-        Task {
-            try? await apiClient.touchSavedSearch(id: saved.id)
-            if let idx = savedSearches.firstIndex(where: { $0.id == saved.id }) {
-                let item = savedSearches.remove(at: idx)
-                savedSearches.insert(item, at: 0)
-            }
+
+        // The server sorts by last use; move it up here too once that's recorded.
+        do {
+            try await apiClient.touchSavedSearch(id: saved.id)
+        } catch {
+            return  // Only the order is at stake.
+        }
+        if let index = savedSearches.firstIndex(where: { $0.id == saved.id }) {
+            savedSearches.insert(savedSearches.remove(at: index), at: 0)
         }
     }
 

@@ -188,6 +188,15 @@ enum ArticleFilter: Hashable, Codable {
         }
     }
 
+    /// True when moving from this filter to `next` should empty the search
+    /// field: opening a pinned search fills it, and text left behind would make
+    /// the next filter look like search results. Text the user typed over it stays.
+    func leavesSearchText(_ text: String, movingTo next: ArticleFilter) -> Bool {
+        guard case .savedSearch(_, let query) = self else { return false }
+        if case .savedSearch = next { return false }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines) == query
+    }
+
     var displayName: String {
         switch self {
         case .library: return "Library"
@@ -216,7 +225,7 @@ enum ArticleFilter: Hashable, Codable {
         case .unsummarized: return FeatureSymbol.unsummarized
         case .feed: return "dot.radiowaves.up.forward"
         case .topic: return "tag.fill"
-        case .savedSearch: return "bookmark.fill"
+        case .savedSearch: return "pin.fill"
         }
     }
 }
