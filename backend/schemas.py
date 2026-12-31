@@ -2,6 +2,8 @@
 Pydantic models for API request/response validation.
 """
 
+import html
+import re
 from datetime import datetime
 from enum import Enum
 from pydantic import BaseModel, field_validator
@@ -47,6 +49,39 @@ class RelatedLink(BaseModel):
     score: float | None = None
 
 
+_IMG_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_IMG_SRC = re.compile(r"""\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_IMG_TINY = re.compile(r"""\b(?:width|height)\s*=\s*["']?(\d+)""", re.IGNORECASE)
+
+
+def _image_url(value: str | None) -> str | None:
+    """An image address a client can load: absolute http(s), or None."""
+    if not value:
+        return None
+    value = html.unescape(value.strip())
+    if value.startswith("//"):
+        value = "https:" + value
+    if not value.lower().startswith(("https://", "http://")) or len(value) > 2000:
+        return None
+    return value
+
+
+def lead_image(article: DBArticle) -> str | None:
+    """
+    The image to show with a story: the one its page declared (og:image, saved when the
+    full text was fetched), else the first real image in its content. Images sized under
+    32 pixels are skipped, since those are tracking pixels and icons.
+    """
+    if url := _image_url(getattr(article, "featured_image", None)):
+        return url
+    for tag in _IMG_TAG.findall(getattr(article, "content", None) or "")[:5]:
+        if any(int(n) < 32 for n in _IMG_TINY.findall(tag)):
+            continue
+        if (src := _IMG_SRC.search(tag)) and (url := _image_url(src.group(1))):
+            return url
+    return None
+
+
 class ArticleResponse(BaseModel):
     """Article for list view."""
     id: int
@@ -85,6 +120,9 @@ class ArticleResponse(BaseModel):
     # When the article was sent to Composer; rows show a marker once it has been
     promoted_to_composer: str | None = None
 
+    # The story's lead image (see lead_image), shown with Featured stories
+    featured_image: str | None = None
+
     @classmethod
     def from_db(cls, article: DBArticle) -> "ArticleResponse":
         # Parse related_links JSON string to get count
@@ -118,6 +156,7 @@ class ArticleResponse(BaseModel):
             featured_at=serialize_datetime(getattr(article, 'featured_at', None)),
             featured_note=getattr(article, 'featured_note', None),
             promoted_to_composer=serialize_datetime(getattr(article, 'promoted_to_composer', None)),
+            featured_image=lead_image(article),
         )
 
 
@@ -191,7 +230,7 @@ class ArticleDetailResponse(BaseModel):
             author=article.author,
             reading_time_minutes=article.reading_time_minutes,
             word_count=article.word_count,
-            featured_image=article.featured_image,
+            featured_image=lead_image(article),
             has_code_blocks=article.has_code_blocks,
             site_name=article.site_name,
             feed_name=article.feed_name,

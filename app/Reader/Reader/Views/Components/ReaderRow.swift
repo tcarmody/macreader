@@ -1,6 +1,27 @@
 import SwiftUI
 import DPUI
 
+/// A story's lead image at row size, loaded from the publisher. Decorative: it
+/// takes no room until it has loaded, and none at all if it fails.
+struct StoryThumbnail: View {
+    let url: URL
+    var height: CGFloat = 48
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: height * 4 / 3, height: height)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.separator, lineWidth: 0.5))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// One layout and density policy for every item in the middle column.
 struct ReaderRow: View {
     let title: String
@@ -8,6 +29,8 @@ struct ReaderRow: View {
     var sourceSymbol: String? = nil
     /// The publisher's site (or feed) address; its favicon leads the row.
     var faviconURL: URL? = nil
+    /// A Featured story's lead image; it trails the row.
+    var imageURL: URL? = nil
     let time: String
     let preview: String?
     let isRead: Bool
@@ -93,6 +116,9 @@ struct ReaderRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(appState.settings.listDensity == .spacious ? 3 : 2)
                 }
+            }
+            if let imageURL {
+                StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .compact ? 30 : 48)
             }
         }
         .padding(.vertical, appState.settings.listDensity.verticalPadding)

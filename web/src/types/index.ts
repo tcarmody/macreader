@@ -29,6 +29,8 @@ export interface Article {
   is_featured: boolean
   featured_at: string | null
   featured_note: string | null
+  // The story's lead image, when its page or feed offered one
+  featured_image?: string | null
 }
 
 export interface RelatedLink {

@@ -1,9 +1,10 @@
 import { BookMarked, Star, Text, FileText, Link as LinkIcon } from 'lucide-react'
 import { cn, formatDate, stripHtml, smartQuotes } from '@/lib/utils'
 import { SourceTag } from '@/components/ui/source-tag'
+import { StoryImage } from '@/components/ui/story-image'
 import type { Article, StandaloneItem } from '@/types'
 
-// A roomy, casual-friendly reading card. Used across Home / Highlights /
+// A roomy, casual-friendly reading card. Used across Home / Featured /
 // Bookmarked / Search. Single-column, responsive, no power-user jargon.
 
 function cardSummary(a: Article): string | null {
@@ -16,9 +17,12 @@ function cardSummary(a: Article): string | null {
 export function ArticleCard({
   article,
   onOpen,
+  image,
 }: {
   article: Article
   onOpen: (article: Article) => void
+  /** Show the story's image, for Featured stories: across the top, or small at the side. */
+  image?: 'banner' | 'thumb'
 }) {
   const summary = cardSummary(article)
 
@@ -31,6 +35,18 @@ export function ArticleCard({
         !article.is_read && 'border-l-2 border-l-primary'
       )}
     >
+      {image === 'banner' && (
+        <StoryImage
+          src={article.featured_image}
+          className="mb-3 aspect-[5/2] w-full rounded-lg"
+        />
+      )}
+      {image === 'thumb' && (
+        <StoryImage
+          src={article.featured_image}
+          className="float-right ml-4 mb-1 h-20 w-28 rounded-lg sm:h-24 sm:w-36"
+        />
+      )}
       <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
         <span className="shrink-0">{formatDate(article.published_at)}</span>
         <div className="ml-auto flex items-center gap-1.5">

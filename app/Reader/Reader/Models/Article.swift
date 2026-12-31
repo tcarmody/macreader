@@ -55,6 +55,9 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
     // ISO8601 timestamp of when this article was sent to Composer; nil if not sent.
     var promotedToComposer: String?
 
+    /// The story's lead image, when its page or feed offered one.
+    var featuredImage: String? = nil
+
     enum CodingKeys: String, CodingKey {
         case id
         case feedId = "feed_id"
@@ -75,6 +78,7 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         case featuredAt = "featured_at"
         case featuredNote = "featured_note"
         case promotedToComposer = "promoted_to_composer"
+        case featuredImage = "featured_image"
     }
 
     init(from decoder: Decoder) throws {
@@ -83,6 +87,7 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
         feedId = try c.decode(Int.self, forKey: .feedId)
         url = try c.decode(URL.self, forKey: .url)
         sourceUrl = try c.decodeIfPresent(URL.self, forKey: .sourceUrl)
+        featuredImage = try c.decodeIfPresent(String.self, forKey: .featuredImage)
         title = try c.decode(String.self, forKey: .title)
         summaryShort = try c.decodeIfPresent(String.self, forKey: .summaryShort)
         isRead = try c.decode(Bool.self, forKey: .isRead)
@@ -144,6 +149,12 @@ struct Article: Identifiable, Codable, Hashable, Sendable {
 
     /// The best URL to open - prefers source URL over aggregator URL
     var originalUrl: URL { sourceUrl ?? url }
+
+    /// The lead image's address, if it is one the app will load (https only).
+    var featuredImageURL: URL? {
+        guard let featuredImage, let url = URL(string: featuredImage), url.scheme?.lowercased() == "https" else { return nil }
+        return url
+    }
 
     /// Title with HTML entities decoded (smart quotes, etc.)
     var displayTitle: String { title.htmlDecoded }

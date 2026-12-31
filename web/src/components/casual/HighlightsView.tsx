@@ -7,7 +7,7 @@ import { useArticles, useLibrary, useAddLibraryUrl, useUploadLibraryFile } from 
 import { ArticleCard, LibraryCard } from './ArticleCard'
 import { useOpenReader } from './use-open-reader'
 
-// Highlights = admin-curated Featured + the reader's own Library, in one place.
+// The Featured tab: admin-curated Featured stories + the reader's own Library.
 export function HighlightsView() {
   const { openArticle, openLibraryItem } = useOpenReader()
 
@@ -48,12 +48,12 @@ export function HighlightsView() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-8">
-      {/* Editor's picks */}
+      {/* Featured stories */}
       <section className="mb-10">
         <div className="mb-3 flex items-center gap-2">
           <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Editor's picks
+            Featured
           </h2>
         </div>
         {featuredLoading ? (
@@ -65,7 +65,7 @@ export function HighlightsView() {
         ) : (
           <div className="space-y-3">
             {featured.map((article) => (
-              <ArticleCard key={article.id} article={article} onOpen={openArticle} />
+              <ArticleCard key={article.id} article={article} onOpen={openArticle} image="banner" />
             ))}
           </div>
         )}

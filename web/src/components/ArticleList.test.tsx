@@ -76,4 +76,21 @@ describe('ArticleList', () => {
     expect(titles()).toBe(1)
     expect(within(screen.getByRole('button', { current: true })).getByText('Unrelated piece')).toBeInTheDocument()
   })
+
+  it('shows a story image on rows of the Featured list only', async () => {
+    const pictured = makeArticle(9, { title: 'Pictured', is_featured: true, featured_image: 'https://cdn.example.com/lead.jpg' })
+    vi.mocked(api.getArticles).mockResolvedValue([pictured, makeArticle(10, { title: 'Plain', is_featured: true })])
+
+    renderList()
+    await screen.findByText('Pictured')
+    expect(document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')).toBeNull()
+
+    useAppStore.setState({ selectedFilter: 'featured' })
+    await vi.waitFor(() =>
+      expect(document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')).not.toBeNull()
+    )
+    const image = document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')!
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(image.closest('button')).toHaveTextContent('Pictured')
+  })
 })

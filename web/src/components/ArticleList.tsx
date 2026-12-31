@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Favicon } from '@/components/ui/favicon'
+import { StoryImage } from '@/components/ui/story-image'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -345,6 +346,7 @@ export function ArticleList({ onAddFeed }: ArticleListProps = {}) {
                     onSelect={() => handleSelectArticle(article)}
                     onToggleThread={thread ? () => toggleStory(thread.storyId) : undefined}
                     searchQuery={isSearching ? searchQuery : undefined}
+                    showImage={!isSearching && selectedFilter === 'featured'}
                   />
                 ))}
               </section>
@@ -376,6 +378,8 @@ interface ArticleListItemProps {
   thread?: StoryThread
   onToggleThread?: () => void
   searchQuery?: string
+  /** Trail the row with the story's image. For the Featured list. */
+  showImage?: boolean
 }
 
 function HighlightedText({ text, query, className }: { text: string; query: string; className?: string }) {
@@ -405,7 +409,7 @@ function HighlightedText({ text, query, className }: { text: string; query: stri
  * A row, never a card. A story's lead row carries a source count and a
  * disclosure chevron; its members sit indented beneath it.
  */
-function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread, searchQuery }: ArticleListItemProps) {
+function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread, searchQuery, showImage }: ArticleListItemProps) {
   // Prefer first key point when summarized (most distilled), then brief, then raw snippet
   const preview = article.key_points?.[0]
     ? article.key_points[0]
@@ -490,6 +494,12 @@ function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread
             </span>
           )}
         </span>
+        {showImage && (
+          <StoryImage
+            src={article.featured_image}
+            className="mt-0.5 h-12 w-16 shrink-0 rounded border border-border/60"
+          />
+        )}
       </button>
 
       {isLead && thread && (
