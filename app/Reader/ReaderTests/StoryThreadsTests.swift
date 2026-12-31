@@ -1,5 +1,5 @@
 import XCTest
-@testable import Reader
+@testable import ReaderKit
 
 @MainActor
 final class StoryThreadsTests: XCTestCase {

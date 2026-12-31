@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import Reader
+@testable import ReaderKit
 
 /// Serves scripted responses, one per request, and records what was asked.
 final class ScriptedURLProtocol: URLProtocol, @unchecked Sendable {

@@ -42,7 +42,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
   - `advanced/`: Optional JS rendering (Playwright) and archive.org fallback
   - `tests/`: Pytest test suite
 - **web/**: React PWA frontend (Vite + Tailwind + TanStack Query + Zustand)
-- **app/**: macOS SwiftUI application — a SwiftPM package in `app/Reader/` (no `.xcodeproj`)
+- **app/**: macOS SwiftUI application — a SwiftPM package in `app/Reader/` (no `.xcodeproj`). The app's code is the library target `ReaderKit` (sources in `app/Reader/Reader/`), so an iOS app can build from the same module; the `Reader` executable is only `ReaderMac/main.swift`. Tests import `ReaderKit`
 - **data/**: SQLite database (`articles.db`) and Tantivy full-text search index (`tantivy_index/`)
 
 ## Building & Running

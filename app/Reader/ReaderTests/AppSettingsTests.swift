@@ -1,7 +1,7 @@
 import XCTest
 import Foundation
 import DPUI
-@testable import Reader
+@testable import ReaderKit
 
 @MainActor
 final class AppSettingsTests: XCTestCase {

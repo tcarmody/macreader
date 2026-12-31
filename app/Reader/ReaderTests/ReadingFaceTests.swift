@@ -1,7 +1,7 @@
 import XCTest
 import AppKit
 import DPUI
-@testable import Reader
+@testable import ReaderKit
 
 @MainActor
 final class ReadingFaceTests: XCTestCase {
