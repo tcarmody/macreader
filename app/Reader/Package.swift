@@ -32,15 +32,15 @@ let appSwiftSettings: [SwiftSetting] = [
 let package = Package(
     name: "Reader",
     platforms: [.macOS("15.7")],
-    dependencies: [
-        // DPUI: the UI tokens shared with Composer (spacing, status tones,
-        // list density, theme palettes, text scale steps).
-        .package(url: "https://github.com/tcarmody/datapoints-common", from: "0.7.0"),
-    ],
     products: [
         .executable(name: "Reader", targets: ["Reader"]),
         // Named so Xcode offers a ReaderKit scheme and the iOS app can link it.
         .library(name: "ReaderKit", targets: ["ReaderKit"]),
+    ],
+    dependencies: [
+        // DPUI: the UI tokens shared with Composer (spacing, status tones,
+        // list density, theme palettes, text scale steps).
+        .package(url: "https://github.com/tcarmody/datapoints-common", from: "0.7.0"),
     ],
     targets: [
         .target(
