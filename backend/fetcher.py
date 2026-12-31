@@ -17,7 +17,7 @@ import hashlib
 from dataclasses import dataclass
 from bs4 import BeautifulSoup
 
-from .url_validator import SSRFError, aiohttp_guard, validate_url
+from .url_validator import SSRFError, aiohttp_guard, validate_url_async
 from .site_extractors import extract_with_site_extractor, ExtractedContent
 
 try:
@@ -178,7 +178,7 @@ class Fetcher:
         This core implementation does simple HTTP fetch only.
         """
         # Validate URL to prevent SSRF attacks
-        validate_url(url)
+        await validate_url_async(url)
 
         result = await self._simple_fetch(url)
 

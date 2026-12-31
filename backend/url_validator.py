@@ -7,11 +7,13 @@ the backend has always imported, plus the FastAPI wrapper.
 Use both halves:
 
 - `validate_url(url)` before fetching a URL a user or a feed supplied, for a clear error up
-  front.
+  front. It does a blocking DNS lookup: from a coroutine, await `validate_url_async(url)`.
 - `aiohttp.ClientSession(**aiohttp_guard())` for the session that fetches it. Checking the first
   URL says nothing about where a redirect goes; the guard checks every connection and every
   redirect target.
 """
+
+import asyncio
 
 from dpcommon.fetch import (
     BLOCKED_HOSTNAMES,
@@ -34,8 +36,20 @@ __all__ = [
     "aiohttp_guard",
     "is_ip_blocked",
     "validate_url",
+    "validate_url_async",
     "validate_url_or_raise_http",
 ]
+
+
+async def validate_url_async(url: str, resolve_dns: bool = True) -> str:
+    """
+    `validate_url` for async code. Use this one on the event loop.
+
+    The check resolves the hostname with a blocking `socket.getaddrinfo`. Called directly from
+    a coroutine, one slow lookup stops every other request until it returns, so the lookup runs
+    on a worker thread.
+    """
+    return await asyncio.to_thread(validate_url, url, resolve_dns=resolve_dns)
 
 
 def validate_url_or_raise_http(url: str, resolve_dns: bool = True) -> str:

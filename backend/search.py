@@ -22,6 +22,7 @@ The Database facade owns sync — every article write calls into here.
 
 import logging
 import shutil
+import threading
 from pathlib import Path
 
 import tantivy
@@ -72,6 +73,10 @@ class SearchIndex:
         self._schema = sb.build()
 
         self._index = tantivy.Index(self._schema, path=str(index_path), reuse=True)
+        # Tantivy allows one writer per index, and a second one fails rather than waits. Writes
+        # come from the event loop and from worker threads (a refresh storing articles, a
+        # background summary), so they take turns here.
+        self._write_lock = threading.Lock()
         # Automatically expose new commits to searchers
         self._index.config_reader("OnCommit", 4)
         self._write_schema_version()
@@ -129,7 +134,7 @@ class SearchIndex:
     ):
         """Add a new document. Call after INSERT into articles."""
         try:
-            with self._index.writer() as writer:
+            with self._write_lock, self._index.writer() as writer:
                 writer.add_document(self._make_doc(
                     article_id, feed_id, title, content, summary_full, summary_short
                 ))
@@ -147,7 +152,7 @@ class SearchIndex:
     ):
         """Replace an existing document. Call after UPDATE on articles."""
         try:
-            with self._index.writer() as writer:
+            with self._write_lock, self._index.writer() as writer:
                 writer.delete_documents("id", article_id)
                 writer.add_document(self._make_doc(
                     article_id, feed_id, title, content, summary_full, summary_short
@@ -158,7 +163,7 @@ class SearchIndex:
     def delete(self, article_id: int):
         """Remove a single document. Call after DELETE on articles."""
         try:
-            with self._index.writer() as writer:
+            with self._write_lock, self._index.writer() as writer:
                 writer.delete_documents("id", article_id)
         except Exception:
             logger.exception("Search index: failed to delete article %d", article_id)
@@ -168,7 +173,7 @@ class SearchIndex:
         if not article_ids:
             return
         try:
-            with self._index.writer() as writer:
+            with self._write_lock, self._index.writer() as writer:
                 for article_id in article_ids:
                     writer.delete_documents("id", article_id)
         except Exception:
@@ -177,7 +182,7 @@ class SearchIndex:
     def delete_by_feed(self, feed_id: int):
         """Remove all documents for a feed. Used when a feed is hard-deleted."""
         try:
-            with self._index.writer() as writer:
+            with self._write_lock, self._index.writer() as writer:
                 writer.delete_documents("feed_id", feed_id)
         except Exception:
             logger.exception("Search index: failed to delete feed %d", feed_id)
@@ -318,6 +323,8 @@ class SearchIndex:
         """
         try:
             count = 0
+            # Not under the write lock: a rebuild can run for minutes, and a write from the
+            # event loop must not wait that long. A write that meets a rebuild fails, as before.
             with self._index.writer() as writer:
                 writer.delete_all_documents()
                 for row in rows:

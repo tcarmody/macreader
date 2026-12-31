@@ -7,9 +7,20 @@ of truth — see `scripts/merge_local_into_railway.py`).
 Suggested order: **Plan B first** (search is actively broken for everyone), then
 **Plan A Phase 1**.
 
+**Status (2026-12-31): Plan A Phase 1, second pass.** After the first pass, simple requests
+still took seconds during a refresh. `scripts/bench_refresh.py` reproduces it: storing a feed's
+new articles ran every database and search-index write back to back on the event loop (about
+30 ms an article locally, so a feed with 60 new articles held every request for 2 s), and the
+SSRF check's DNS lookup ran there too (a 200 ms resolver held requests for over a second). Both
+now run on worker threads, the new-item check is one query per feed, and `SearchIndex` makes
+its writers take turns. The longest stall in the same runs is 0.1 to 0.3 s. What is left is
+the refresh competing for CPU with requests in one process; Phase 2 is the answer if that
+still shows.
+
 **Status (2026-12-13): Plan A Phase 1 DONE.** Feeds refresh up to `REFRESH_CONCURRENCY` (6)
 at a time; `feedparser` and article extraction run on worker threads; full-text fetches share
-an `ARTICLE_FETCH_CONCURRENCY` (4) limit; database and Tantivy writes stay on the event loop.
+an `ARTICLE_FETCH_CONCURRENCY` (4) limit; database and Tantivy writes stayed on the event loop
+(moved off it on 2026-12-31, above).
 `backend/tests/test_refresh_concurrency.py` pins it. Phase 2 (server-side scheduled refresh)
 is still open: do it if Railway still shows 502s during a refresh.
 
