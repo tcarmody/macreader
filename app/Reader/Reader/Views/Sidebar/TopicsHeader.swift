@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -30,3 +31,4 @@ struct TopicsHeader: View {
         .padding(.bottom, 4)
     }
 }
+#endif

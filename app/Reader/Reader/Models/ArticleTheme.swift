@@ -1,6 +1,10 @@
 import Foundation
 import SwiftUI
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import DPUI
 
 /// Article reading theme options

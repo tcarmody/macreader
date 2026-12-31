@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -231,4 +232,5 @@ struct ImportOPMLView: View {
     ImportOPMLView()
         .environmentObject(AppState())
 }
+#endif
 #endif

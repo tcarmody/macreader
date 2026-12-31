@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -35,3 +36,4 @@ struct StatusBanner<Trailing: View>: View {
         .accessibilityElement(children: .contain)
     }
 }
+#endif

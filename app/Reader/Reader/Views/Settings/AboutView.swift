@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// About tab
@@ -33,3 +34,4 @@ struct AboutView: View {
         .padding()
     }
 }
+#endif

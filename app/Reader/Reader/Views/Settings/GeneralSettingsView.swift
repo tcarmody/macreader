@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// General settings tab
@@ -163,3 +164,4 @@ struct GeneralSettingsView: View {
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 }
+#endif

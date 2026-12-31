@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -45,3 +46,4 @@ private struct ThemedSurface: ViewModifier {
         }
     }
 }
+#endif

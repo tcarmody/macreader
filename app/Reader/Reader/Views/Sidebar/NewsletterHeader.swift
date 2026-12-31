@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -42,3 +43,4 @@ struct NewsletterHeader: View {
         .padding(.bottom, 4)
     }
 }
+#endif

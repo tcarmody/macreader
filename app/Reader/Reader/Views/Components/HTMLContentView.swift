@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import WebKit
 import DPUI
@@ -314,4 +315,5 @@ struct HTMLContentView: NSViewRepresentable {
         .padding()
     }
 }
+#endif
 #endif

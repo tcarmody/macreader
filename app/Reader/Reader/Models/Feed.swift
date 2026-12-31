@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 import DPUI
@@ -572,9 +576,11 @@ enum AppTypeface: String, Codable, CaseIterable, Sendable {
                 weightSuffix = ""
             }
             // Try the weighted variant first, fall back to base font
+            #if os(macOS)
             if let _ = NSFont(name: family + weightSuffix, size: size) {
                 return Font.custom(family + weightSuffix, size: size)
             }
+            #endif
             return Font.custom(family, size: size)
         } else if let design = fontDesign {
             return Font.system(size: size, weight: weight, design: design)

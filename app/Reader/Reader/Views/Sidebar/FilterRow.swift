@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -50,3 +51,4 @@ struct FilterRow: View {
         return parts.joined(separator: ", ")
     }
 }
+#endif

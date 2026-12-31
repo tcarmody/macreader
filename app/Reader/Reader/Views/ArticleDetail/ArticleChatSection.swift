@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Chat section for article Q&A and summary refinement.
@@ -409,4 +410,5 @@ struct ArticleChatSection: View {
 
     return PreviewWrapper()
 }
+#endif
 #endif

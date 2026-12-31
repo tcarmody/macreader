@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Sheet for marking an article as Featured. Admin-only on the web; on macOS, anyone with
@@ -128,3 +129,4 @@ struct FeatureArticleSheet: View {
         }
     }
 }
+#endif

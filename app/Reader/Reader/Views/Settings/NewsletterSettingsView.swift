@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -493,3 +494,4 @@ struct NewsletterSettingsView: View {
     }
 }
 
+#endif

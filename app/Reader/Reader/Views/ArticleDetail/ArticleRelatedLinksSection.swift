@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Related links section showing neural search results from Exa
@@ -159,3 +160,4 @@ struct ArticleRelatedLinksSection: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
+#endif

@@ -37,13 +37,17 @@ extension AppState {
     private func loadInitialData() async {
         await refresh()
         await archiveOldArticlesIfEnabled()
+        #if os(macOS)
         backgroundRefreshService.configure(with: self)
+        #endif
     }
 
     func stopServer() {
         healthCheckTask?.cancel()
         healthCheckTask = nil
+        #if os(macOS)
         backgroundRefreshService.invalidate()
+        #endif
         serverRunning = false
         serverStatus = .unknown
     }

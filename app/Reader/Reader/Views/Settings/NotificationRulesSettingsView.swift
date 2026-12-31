@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Notification Rules settings tab
@@ -555,3 +556,4 @@ struct EditNotificationRuleSheet: View {
     }
 }
 
+#endif

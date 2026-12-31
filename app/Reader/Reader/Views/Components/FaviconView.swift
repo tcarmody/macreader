@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// View that displays a website favicon with fallback
@@ -99,4 +100,5 @@ struct FeedFaviconView: View {
     }
     .padding()
 }
+#endif
 #endif

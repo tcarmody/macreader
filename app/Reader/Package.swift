@@ -31,7 +31,7 @@ let appSwiftSettings: [SwiftSetting] = [
 
 let package = Package(
     name: "Reader",
-    platforms: [.macOS("15.7")],
+    platforms: [.macOS("15.7"), .iOS("26.0")],
     products: [
         .executable(name: "Reader", targets: ["Reader"]),
         // Named so Xcode offers a ReaderKit scheme and the iOS app can link it.

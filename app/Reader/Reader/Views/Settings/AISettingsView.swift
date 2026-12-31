@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// AI settings tab
@@ -366,3 +367,4 @@ struct AISettingsView: View {
     }
 }
 
+#endif

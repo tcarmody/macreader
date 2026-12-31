@@ -189,13 +189,17 @@ class AppState: ObservableObject {
 
     // Recreated when the backend API key changes (see reconnectBackend()).
     var apiClient: APIClient
+    #if os(macOS)
     let server: PythonServer
+    #endif
 
     // Native macOS services
     internal let notificationService = NotificationService.shared
     internal let spotlightService = SpotlightService.shared
+    #if os(macOS)
     internal let dockBadgeService = DockBadgeService.shared
     internal let backgroundRefreshService = BackgroundRefreshService.shared
+    #endif
 
     // MARK: - Computed Properties
 
@@ -408,7 +412,9 @@ class AppState: ObservableObject {
 
     init(apiClient: APIClient? = nil) {
         self.apiClient = apiClient ?? APIClient()
+        #if os(macOS)
         self.server = PythonServer()
+        #endif
 
         loadLocalSettings()
 

@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -38,3 +39,4 @@ struct SavedSearchesHeader: View {
         .padding(.bottom, 4)
     }
 }
+#endif

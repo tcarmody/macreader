@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import CoreSpotlight
 import UserNotifications
@@ -842,3 +843,4 @@ extension Notification.Name {
     static let openArticleFromNotification = Notification.Name("openArticleFromNotification")
     static let bookmarkArticleFromNotification = Notification.Name("bookmarkArticleFromNotification")
 }
+#endif

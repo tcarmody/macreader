@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Statistics settings tab
@@ -371,3 +372,4 @@ struct StatRow: View {
         }
     }
 }
+#endif

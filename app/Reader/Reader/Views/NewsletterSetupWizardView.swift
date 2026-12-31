@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -794,4 +795,5 @@ struct NewsletterSetupWizardView: View {
         print("Setup complete!")
     }
 }
+#endif
 #endif

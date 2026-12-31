@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import WebKit
 
@@ -384,3 +385,4 @@ extension AuthenticatedFetcher: WKNavigationDelegate {
         }
     }
 }
+#endif

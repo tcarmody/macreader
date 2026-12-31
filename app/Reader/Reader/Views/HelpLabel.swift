@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 extension View {
@@ -13,3 +14,4 @@ extension View {
         self.help(text).accessibilityLabel(Text(text))
     }
 }
+#endif

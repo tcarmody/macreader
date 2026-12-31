@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import AppKit
 import Combine
@@ -70,3 +71,4 @@ extension DockBadgeService {
         NSApplication.shared.cancelUserAttentionRequest(0)
     }
 }
+#endif

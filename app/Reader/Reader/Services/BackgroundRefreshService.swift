@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import AppKit
 import Combine
@@ -197,3 +198,4 @@ final class BackgroundRefreshService: ObservableObject {
         }
     }
 }
+#endif

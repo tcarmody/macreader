@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import UniformTypeIdentifiers
 
 // MARK: - Library Operations
@@ -275,6 +279,7 @@ extension AppState {
 
     // MARK: - File Operations
 
+    #if os(macOS)
     /// Open file picker to add file to library
     func openFilePickerForLibrary() {
         let panel = NSOpenPanel()
@@ -308,22 +313,27 @@ extension AppState {
             }
         }
     }
+    #endif
 
     // MARK: - Copy & Share Operations
 
     /// Copy library item title to clipboard
     func copyLibraryItemTitle() {
         guard let item = selectedLibraryItem else { return }
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(item.title, forType: .string)
+        #endif
     }
 
     /// Copy library item summary to clipboard
     func copyLibraryItemSummary() {
         guard let detail = selectedLibraryItemDetail,
               let summary = detail.summaryFull ?? detail.summaryShort else { return }
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(summary, forType: .string)
+        #endif
     }
 
     /// Share library item using native macOS sharing
@@ -338,11 +348,13 @@ extension AppState {
             items.append(shareText)
         }
 
+        #if os(macOS)
         let picker = NSSharingServicePicker(items: items)
 
         if let window = NSApp.keyWindow,
            let contentView = window.contentView {
             picker.show(relativeTo: .zero, of: contentView, preferredEdge: .minY)
         }
+        #endif
     }
 }

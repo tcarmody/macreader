@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Dashboard showing health status of all feeds
@@ -303,4 +304,5 @@ struct FeedHealthRow: View {
     FeedHealthDashboardView()
         .environmentObject(AppState())
 }
+#endif
 #endif

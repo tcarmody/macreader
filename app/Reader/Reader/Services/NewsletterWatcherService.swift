@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Combine
 
@@ -383,3 +384,4 @@ actor NewsletterWatcherService {
         return newsletterFolder
     }
 }
+#endif

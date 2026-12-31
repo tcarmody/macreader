@@ -1,5 +1,16 @@
 import Foundation
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
+
+/// The platform's bitmap image type, so the caches read the same on both.
+#if os(macOS)
+typealias PlatformImage = NSImage
+#else
+typealias PlatformImage = UIImage
+#endif
 
 /// Service for fetching and caching website favicons
 /// Caches favicons both in memory and on disk for persistence across app launches
@@ -7,7 +18,7 @@ actor FaviconService {
     static let shared = FaviconService()
 
     /// In-memory cache of favicon images
-    private var cache: [String: NSImage] = [:]
+    private var cache: [String: PlatformImage] = [:]
 
     /// URLs currently being fetched (to avoid duplicate requests)
     private var inFlightRequests: Set<String> = []
@@ -44,7 +55,7 @@ actor FaviconService {
     /// Get favicon for a feed URL, fetching if necessary
     /// - Parameter feedURL: The feed URL to get favicon for
     /// - Returns: The favicon image, or nil if not available
-    func favicon(for feedURL: URL) async -> NSImage? {
+    func favicon(for feedURL: URL) async -> PlatformImage? {
         // Extract the host from the URL
         guard let host = feedURL.host else { return nil }
 
@@ -95,7 +106,7 @@ actor FaviconService {
     }
 
     /// Fetch an image from a URL
-    private func fetchImage(from url: URL) async -> NSImage? {
+    private func fetchImage(from url: URL) async -> PlatformImage? {
         do {
             let (data, response) = try await URLSession.shared.data(from: url)
 
@@ -106,7 +117,7 @@ actor FaviconService {
             }
 
             // Try to create image from data
-            guard let image = NSImage(data: data) else {
+            guard let image = PlatformImage(data: data) else {
                 return nil
             }
 
@@ -150,19 +161,25 @@ actor FaviconService {
     }
 
     /// Save favicon to disk cache
-    private func saveToDisk(image: NSImage, host: String) {
+    private func saveToDisk(image: PlatformImage, host: String) {
+        #if os(macOS)
         guard let tiffData = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiffData),
               let pngData = bitmap.representation(using: .png, properties: [:]) else {
             return
         }
+        #else
+        guard let pngData = image.pngData() else {
+            return
+        }
+        #endif
 
         let path = cacheFilePath(for: host)
         try? pngData.write(to: path)
     }
 
     /// Load favicon from disk cache
-    private func loadFromDisk(host: String) -> NSImage? {
+    private func loadFromDisk(host: String) -> PlatformImage? {
         let path = cacheFilePath(for: host)
 
         // Check if file exists and is not too old
@@ -172,7 +189,11 @@ actor FaviconService {
             return nil
         }
 
+        #if os(macOS)
         return NSImage(contentsOf: path)
+        #else
+        return UIImage(contentsOfFile: path.path)
+        #endif
     }
 
     /// Clean up old cache entries

@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 
 // MARK: - Article Operations
 extension AppState {
@@ -203,6 +207,7 @@ extension AppState {
         if selectedArticle?.id == articleId && !showLibrary { selectedArticleDetail = detail }
     }
 
+    #if os(macOS)
     func fetchArticleContentAuthenticated(articleId: Int, url: URL) async throws {
         let fetcher = await MainActor.run { AuthenticatedFetcher() }
         let result = await fetcher.fetch(url: url)
@@ -218,6 +223,7 @@ extension AppState {
             throw APIError.networkError(result.error ?? "Failed to fetch page with authentication")
         }
     }
+    #endif
 
     func loadRelatedLinks(for articleId: Int) async {
         isLoadingRelated = true
@@ -307,9 +313,12 @@ extension AppState {
         case .writing:
             openInComposer(layout.draftWindowLink, activating: true)
         }
+        #if os(macOS)
         tileMainWindow(for: layout)
+        #endif
     }
 
+    #if os(macOS)
     /// Quoting and Writing tile the two apps: this window takes the left of
     /// the screen and Composer's draft window the rest.
     private func tileMainWindow(for layout: ReaderLayout) {
@@ -319,6 +328,7 @@ extension AppState {
         else { return }
         window.setFrame(frame, display: true, animate: true)
     }
+    #endif
 
     /// Hands a `composer://` link to Composer, preferring a copy that is
     /// already open over whichever one LaunchServices would pick. Returns
@@ -327,6 +337,7 @@ extension AppState {
     func openInComposer(_ link: URL?, activating: Bool) -> Task<Bool, Never> {
         Task {
             guard let link else { return false }
+            #if os(macOS)
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = activating
             let running = NSRunningApplication
@@ -343,6 +354,11 @@ extension AppState {
                     }
                 }
             }
+            #else
+            // iOS: added with the iOS views
+            _ = link
+            return false
+            #endif
         }
     }
 
@@ -627,16 +643,20 @@ extension AppState {
     /// Copy article title to clipboard
     func copyArticleTitle() {
         guard let article = selectedArticle else { return }
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(article.title, forType: .string)
+        #endif
     }
 
     /// Copy article summary to clipboard
     func copyArticleSummary() {
         guard let detail = selectedArticleDetail,
               let summary = detail.summaryFull ?? detail.summaryShort else { return }
+        #if os(macOS)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(summary, forType: .string)
+        #endif
     }
 
     /// Share article using native macOS sharing
@@ -653,6 +673,7 @@ extension AppState {
             items.append(shareText)
         }
 
+        #if os(macOS)
         // Show share picker
         let picker = NSSharingServicePicker(items: items)
 
@@ -661,6 +682,7 @@ extension AppState {
            let contentView = window.contentView {
             picker.show(relativeTo: .zero, of: contentView, preferredEdge: .minY)
         }
+        #endif
     }
 }
 
