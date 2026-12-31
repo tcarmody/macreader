@@ -448,6 +448,9 @@ async def fetch_article_content(
 
         if result.content:
             db.update_article_content(article_id, result.content)
+            # A feed item stored without its page has no lead image yet
+            if image := getattr(result, "featured_image", None):
+                db.articles.set_featured_image_if_missing(article_id, image)
             article = db.get_article(article_id)
             if not article:
                 raise HTTPException(status_code=500, detail="Failed to retrieve article")

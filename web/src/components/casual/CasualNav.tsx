@@ -11,7 +11,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { view: 'home', label: 'Home', icon: Home },
-  { view: 'highlights', label: 'Highlights', icon: Star },
+  { view: 'highlights', label: 'Featured', icon: Star },
   { view: 'bookmarked', label: 'Saved', icon: BookMarked },
   { view: 'digest', label: 'Digest', icon: Newspaper },
   { view: 'search', label: 'Search', icon: Search },

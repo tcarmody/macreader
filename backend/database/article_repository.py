@@ -276,6 +276,15 @@ class ArticleRepository:
                 (content, article_id)
             )
 
+    def set_featured_image_if_missing(self, article_id: int, featured_image: str):
+        """Save a story's lead image, unless it already has one."""
+        with self._db.conn() as conn:
+            conn.execute(
+                """UPDATE articles SET featured_image = ?
+                   WHERE id = ? AND (featured_image IS NULL OR featured_image = '')""",
+                (featured_image, article_id)
+            )
+
     def update_source_url(self, article_id: int, source_url: str):
         """Update article source URL (for aggregator articles)."""
         with self._db.conn() as conn:

@@ -13,13 +13,13 @@ export function HomeView() {
   const { casualCategoryFilter, setCasualCategoryFilter, setCasualView } = useAppStore()
   const { openArticle } = useOpenReader()
 
-  // Featured highlights (admin-curated) for the top strip
+  // Featured stories (admin-curated) for the top strip
   const { data: featuredData } = useArticles('featured', 'newest')
   const featured = (featuredData?.pages.flat() ?? []).slice(0, 6)
 
   // Category chips — bigger buckets (e.g. "Companies", "Research") derived from
   // the reader's visible feeds, ordered by how many feeds each bucket has.
-  // "Library" is excluded — its items already surface via Highlights/featured.
+  // "Library" is excluded — its items already surface via the Featured tab.
   const { data: feeds = [] } = useFeeds()
   const categories = useMemo(() => {
     const counts = new Map<string, number>()
@@ -44,18 +44,18 @@ export function HomeView() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-8">
-      {/* Featured highlights */}
+      {/* Featured stories */}
       {featured.length > 0 && (
         <section className="mb-8">
           <div className="mb-3 flex items-center gap-2">
             <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              Highlights
+              Featured
             </h2>
           </div>
           <div className="space-y-3">
             {featured.map((article) => (
-              <ArticleCard key={article.id} article={article} onOpen={openArticle} />
+              <ArticleCard key={article.id} article={article} onOpen={openArticle} image="thumb" />
             ))}
           </div>
         </section>
