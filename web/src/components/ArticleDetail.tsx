@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   BookMarked,
   ExternalLink,
@@ -14,6 +14,7 @@ import {
   Plus,
   Send,
   Star,
+  PanelRight,
 } from 'lucide-react'
 import { cn, formatFullDate, getDomain, smartQuotes } from '@/lib/utils'
 import { autoLinkText } from '@/lib/auto-link'
@@ -51,9 +52,28 @@ import { ArticleChat } from './ArticleChat'
 import { RelatedLinks } from './RelatedLinks'
 
 type DetailTab = 'article' | 'ai' | 'related' | 'chat'
+type InspectorTab = Exclude<DetailTab, 'article'>
 
-export function ArticleDetail() {
-  const { selectedArticleId, hasShownToast, markToastShown, markFeatureUsed } = useAppStore()
+const SECTION_LABELS: Record<DetailTab, string> = {
+  article: 'Article',
+  ai: 'Summary',
+  related: 'Related',
+  chat: 'Ask',
+}
+
+// The inspector needs room for itself and a readable article beside it.
+const INSPECTOR_WIDTH = 300
+const INSPECTOR_MIN_PANE_WIDTH = 640
+// Below this the toolbar's verbs show as icons only.
+const TOOLBAR_LABELS_MIN_WIDTH = 600
+
+interface ArticleDetailProps {
+  /** Offer the Summary / Related / Ask inspector beside the article. */
+  inspector?: boolean
+}
+
+export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
+  const { selectedArticleId, hasShownToast, markToastShown, markFeatureUsed, inspectorOpen, toggleInspector } = useAppStore()
   const { data: article, isLoading } = useArticle(selectedArticleId)
   const { data: authStatus } = useAuthStatus()
   const isAdmin = authStatus?.is_admin ?? false
@@ -72,6 +92,21 @@ export function ArticleDetail() {
   const [featureNoteDraft, setFeatureNoteDraft] = useState('')
 
   const [activeTab, setActiveTab] = useState<DetailTab>('article')
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('ai')
+  // The pane's own width decides whether the inspector fits: a narrow
+  // window simply doesn't show it, and the section tabs come back.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
+  const [paneWidth, setPaneWidth] = useState(0)
+  useEffect(() => {
+    if (!root || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setPaneWidth(entry.contentRect.width))
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [root])
+  const inspectorFits = paneWidth >= INSPECTOR_MIN_PANE_WIDTH
+  const inspectorVisible = inspector && inspectorOpen && inspectorFits
+  // With the inspector open the main column always shows the article.
+  const mainTab: DetailTab = inspectorVisible ? 'article' : activeTab
   // Track which article we've applied the default tab for, so we land on the
   // right tab once per article without overriding manual tab switches.
   const [defaultTabForId, setDefaultTabForId] = useState<number | null>(null)
@@ -86,7 +121,7 @@ export function ArticleDetail() {
   // Show first-time toast when summarization starts
   useEffect(() => {
     if (summarize.isPending && !hasShownToast('first-summarize')) {
-      showToast('AI is generating a summary. This may take a few seconds.', 'info')
+      showToast('Summarizing. This may take a few seconds.', 'info')
       markToastShown('first-summarize')
       markFeatureUsed('hasUsedSummarize')
     }
@@ -95,7 +130,7 @@ export function ArticleDetail() {
   // Show first-time toast when finding related links starts
   useEffect(() => {
     if (findRelated.isPending && !hasShownToast('first-related')) {
-      showToast('Finding related articles using neural search...', 'info')
+      showToast('Finding related articles…', 'info')
       markToastShown('first-related')
       markFeatureUsed('hasUsedRelated')
     }
@@ -105,18 +140,20 @@ export function ArticleDetail() {
   useEffect(() => {
     const hasSummary = article?.summary_full || article?.summary_short
     if (hasSummary && autoSwitchAfterSummarize && !summarize.isPending) {
-      setActiveTab('ai')
+      if (inspectorVisible) setInspectorTab('ai')
+      else setActiveTab('ai')
       setAutoSwitchAfterSummarize(false)
     }
-  }, [article?.summary_full, article?.summary_short, autoSwitchAfterSummarize, summarize.isPending])
+  }, [article?.summary_full, article?.summary_short, autoSwitchAfterSummarize, summarize.isPending, inspectorVisible])
 
   // Auto-switch to Related tab when related links arrive after user triggered it
   useEffect(() => {
     if (article?.related_links?.length && autoSwitchAfterRelated && !findRelated.isPending) {
-      setActiveTab('related')
+      if (inspectorVisible) setInspectorTab('related')
+      else setActiveTab('related')
       setAutoSwitchAfterRelated(false)
     }
-  }, [article?.related_links, autoSwitchAfterRelated, findRelated.isPending])
+  }, [article?.related_links, autoSwitchAfterRelated, findRelated.isPending, inspectorVisible])
 
   // Reset transient state when article changes (tab default handled below)
   useEffect(() => {
@@ -128,8 +165,8 @@ export function ArticleDetail() {
 
   // Hide chip when switching away from article tab
   useEffect(() => {
-    if (activeTab !== 'article') setShowSummaryChip(false)
-  }, [activeTab])
+    if (mainTab !== 'article' || inspectorVisible) setShowSummaryChip(false)
+  }, [mainTab, inspectorVisible])
 
   // Attach scroll listener to the radix scroll area viewport
   useEffect(() => {
@@ -139,7 +176,7 @@ export function ArticleDetail() {
     if (!viewport) return
 
     const handleScroll = () => {
-      if (activeTab !== 'article') return
+      if (mainTab !== 'article' || inspectorVisible) return
       const { scrollTop, scrollHeight, clientHeight } = viewport
       const scrollable = scrollHeight - clientHeight
       if (scrollable <= 0) return
@@ -149,7 +186,7 @@ export function ArticleDetail() {
 
     viewport.addEventListener('scroll', handleScroll, { passive: true })
     return () => viewport.removeEventListener('scroll', handleScroll)
-  }, [activeTab, selectedArticleId])
+  }, [mainTab, inspectorVisible, selectedArticleId])
 
   // Land on the AI Summary tab when a summary already exists (featured /
   // highlights / library-style entries), otherwise the full article. Applied
@@ -255,6 +292,13 @@ export function ArticleDetail() {
     summarize.mutate(article.id)
   }
 
+  // The Summarize verb: make a summary, or show the one there is.
+  const handleSummarizeVerb = () => {
+    if (!hasSummary) handleSummarize()
+    else if (inspectorVisible) setInspectorTab('ai')
+    else setActiveTab('ai')
+  }
+
   const handleFindRelated = () => {
     setHasTriggeredRelated(true)
     setAutoSwitchAfterRelated(true)
@@ -304,29 +348,29 @@ export function ArticleDetail() {
   const tabs: {
     id: DetailTab
     label: string
-    dot?: 'purple' | 'blue'
+    dot?: boolean
     count?: number
     pending?: boolean
     disabled?: boolean
   }[] = [
-    { id: 'article', label: 'Article' },
+    { id: 'article', label: SECTION_LABELS.article },
     {
       id: 'ai',
-      label: 'AI Summary',
-      dot: hasSummary ? 'purple' : undefined,
+      label: SECTION_LABELS.ai,
+      dot: !!hasSummary,
       pending: summarize.isPending,
     },
     {
       id: 'related',
-      label: 'Related',
-      dot: relatedCount > 0 ? 'blue' : undefined,
+      label: SECTION_LABELS.related,
+      dot: relatedCount > 0,
       count: relatedCount > 0 ? relatedCount : undefined,
       pending: findRelated.isPending,
     },
     {
       id: 'chat',
-      label: 'Chat',
-      dot: chatHistory?.has_chat ? 'blue' : undefined,
+      label: SECTION_LABELS.chat,
+      dot: !!chatHistory?.has_chat,
       disabled: !hasSummary,
     },
   ]
@@ -337,7 +381,7 @@ export function ArticleDetail() {
         {article.title}
       </h1>
 
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <SourceTag name={article.feed_name} />
         {article.author && <span>by {article.author}</span>}
         <span>·</span>
@@ -372,8 +416,13 @@ export function ArticleDetail() {
     </header>
   )
 
+  // In a narrow pane the verbs keep their icons and drop their words.
+  const compact = paneWidth < TOOLBAR_LABELS_MIN_WIDTH
+  const iconClass = cn('h-4 w-4', !compact && 'mr-1')
+  const verbLabel = (text: string) => (compact ? <span className="sr-only">{text}</span> : text)
+
   const articleToolbar = (
-    <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
+    <div className={cn("flex items-center px-4 py-2 border-b border-border shrink-0", compact ? "gap-0.5" : "gap-2")}>
       <Button
         variant="ghost"
         size="sm"
@@ -382,13 +431,13 @@ export function ArticleDetail() {
       >
         {article.is_read ? (
           <>
-            <Check className="h-4 w-4 mr-1" />
-            Read
+            <Check className={iconClass} />
+            {verbLabel('Read')}
           </>
         ) : (
           <>
-            <Circle className="h-4 w-4 mr-1" />
-            Unread
+            <Circle className={iconClass} />
+            {verbLabel('Unread')}
           </>
         )}
       </Button>
@@ -405,8 +454,8 @@ export function ArticleDetail() {
           onClick={handleToggleBookmark}
           className={cn(article.is_bookmarked && "text-amber-500")}
         >
-          <BookMarked className={cn("h-4 w-4 mr-1", article.is_bookmarked && "fill-amber-500")} />
-          {article.is_bookmarked ? 'Saved' : 'Save'}
+          <BookMarked className={cn(iconClass, article.is_bookmarked && "fill-amber-500")} />
+          {verbLabel(article.is_bookmarked ? 'Saved' : 'Save')}
         </Button>
       </SmartTooltip>
 
@@ -425,13 +474,28 @@ export function ArticleDetail() {
             onClick={handleOpenFeatureDialog}
             className={cn(article.is_featured && "text-amber-500")}
           >
-            <Star className={cn("h-4 w-4 mr-1", article.is_featured && "fill-amber-400")} />
-            {article.is_featured ? 'Featured' : 'Feature…'}
+            <Star className={cn(iconClass, article.is_featured && "fill-amber-400")} />
+            {verbLabel(article.is_featured ? 'Featured' : 'Feature…')}
           </Button>
         </Tooltip>
       )}
 
-      <Separator orientation="vertical" className="h-6" />
+      <Separator orientation="vertical" className="h-6 mx-1" />
+
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={handleSummarizeVerb}
+        disabled={summarize.isPending}
+        title={hasSummary ? 'Show the summary' : 'Summarize this article'}
+      >
+        {summarize.isPending ? (
+          <Loader2 className={cn(iconClass, "animate-spin")} />
+        ) : (
+          <Text className={iconClass} />
+        )}
+        {verbLabel(summarize.isPending ? 'Summarizing…' : hasSummary ? 'Summary' : 'Summarize')}
+      </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -500,16 +564,199 @@ export function ArticleDetail() {
             <ExternalLink className="h-4 w-4" />
           </Button>
         </Tooltip>
+        {inspector && (
+          <Tooltip
+            side="left"
+            content={
+              !inspectorFits
+                ? 'Widen this pane to show the inspector'
+                : inspectorOpen ? 'Hide Inspector (I)' : 'Show Inspector (I)'
+            }
+          >
+            <Button
+              variant={inspectorVisible ? 'secondary' : 'ghost'}
+              size="icon"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+              onClick={toggleInspector}
+              disabled={!inspectorFits}
+              aria-pressed={inspectorVisible}
+              aria-label="Inspector"
+            >
+              <PanelRight className="h-4 w-4" />
+            </Button>
+          </Tooltip>
+        )}
       </div>
     </div>
   )
 
+  // The three generated sections. They show in the main column's tabs, or
+  // in the inspector beside the article, never both at once.
+  const sectionClass = inspectorVisible ? 'p-4' : 'max-w-3xl mx-auto p-8'
+
+  const summarySection = (
+    <div className={sectionClass}>
+      {hasSummary ? (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-semibold">Summary</h2>
+              <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                Generated
+              </Badge>
+              {article.model_used && (
+                <Badge variant="outline" className="text-xs">
+                  {article.model_used}
+                </Badge>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const text = [
+                  article.summary_full,
+                  article.key_points?.length
+                    ? '\nKey Points:\n' + article.key_points.map(p => `• ${p}`).join('\n')
+                    : '',
+                  `\n${getDomain(article.url)}\n${article.url}`,
+                ].filter(Boolean).join('\n')
+                navigator.clipboard.writeText(text)
+                showToast('Summary copied', 'success')
+              }}
+            >
+              Copy
+            </Button>
+          </div>
+
+          {article.summary_full && (
+            <p className="text-base leading-relaxed">
+              {smartQuotes(article.summary_full)}
+            </p>
+          )}
+
+          {article.key_points && article.key_points.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold mb-3">Key Points</h3>
+              <ul className="space-y-2">
+                {article.key_points.map((point, i) => (
+                  <li key={i} className="flex gap-2 text-sm">
+                    <span className="text-muted-foreground shrink-0 mt-0.5">•</span>
+                    {smartQuotes(point)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-border">
+            <a
+              href={article.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+            >
+              Source: {getDomain(article.url)}
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className="text-center py-16 text-muted-foreground">
+          {summarize.isPending ? (
+            <div className="flex flex-col items-center gap-3">
+              <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
+              <p className="font-medium">Summarizing…</p>
+              <p className="text-sm">This may take a few seconds</p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4">
+              <Text className="h-12 w-12 opacity-20" />
+              <div>
+                <p className="text-lg font-medium mb-1">No summary yet</p>
+                <p className="text-sm">Summarize this article to see its key points.</p>
+              </div>
+              {article.summary_error && (
+                <p role="alert" className="max-w-md text-sm text-destructive">
+                  Last attempt failed: {article.summary_error}
+                </p>
+              )}
+              <SmartTooltip
+                hintId="summarize-tip"
+                title="Summarize"
+                body="Generates key points, a one-sentence brief, and a full summary using Claude or GPT."
+                side="top"
+              >
+                <Button onClick={handleSummarize} disabled={!!article.summary_full}>
+                  <Text className="h-4 w-4 mr-2" />
+                  Summarize
+                </Button>
+              </SmartTooltip>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+
+  const relatedSection = (
+    <div className={sectionClass}>
+      {hasTriggeredRelated || relatedCount > 0 || findRelated.isPending ? (
+        <RelatedLinks
+          relatedLinks={article.related_links}
+          isLoading={findRelated.isPending}
+          error={article.related_links_error || findRelated.error?.message || null}
+          hasTriggered={hasTriggeredRelated}
+        />
+      ) : (
+        <div className="text-center py-16 text-muted-foreground">
+          <Link2 className="h-12 w-12 mx-auto mb-4 opacity-20" />
+          <p className="text-lg font-medium mb-2">Find related articles</p>
+          <p className="text-sm mb-6">
+            Other coverage and background on the same subject.
+          </p>
+          <Button onClick={handleFindRelated}>
+            <Link2 className="h-4 w-4 mr-2" />
+            Find Related Articles
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+
+  const askSection = hasSummary ? (
+    <div className={sectionClass}>
+      <ArticleChat
+        articleId={article.id}
+        isExpanded={true}
+      />
+    </div>
+  ) : (
+    <div className={cn(sectionClass, 'text-center text-sm text-muted-foreground')}>
+      Summarize this article first, then ask questions about it.
+    </div>
+  )
+
+  const sections: Record<InspectorTab, ReactNode> = {
+    ai: summarySection,
+    related: relatedSection,
+    chat: askSection,
+  }
+
   return (
-    <div className="h-full w-full flex flex-col bg-background">
+    <div ref={setRoot} className="h-full w-full flex flex-col bg-background">
+      {/* The reader's verbs, above the article and the inspector */}
+      {articleToolbar}
+
+    <div className="flex-1 min-h-0 flex">
+    <div className="flex-1 min-w-0 flex flex-col">
       {/* Always-visible article header */}
       {articleHeader}
 
-      {/* Tab Strip */}
+      {/* Section tabs; the inspector takes their place when it is open */}
+      {inspectorVisible ? (
+        <div className="border-b border-border shrink-0" />
+      ) : (
       <div className="flex items-stretch border-b border-border bg-background shrink-0">
         {tabs.map(({ id, label, dot, count, pending, disabled }) => (
           <button
@@ -527,10 +774,8 @@ export function ArticleDetail() {
           >
             {pending ? (
               <Loader2 className="h-2 w-2 animate-spin text-muted-foreground" />
-            ) : dot === 'purple' ? (
-              <span className="h-1.5 w-1.5 rounded-full bg-purple-500 shrink-0" />
-            ) : dot === 'blue' ? (
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
+            ) : dot ? (
+              <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 shrink-0" />
             ) : (id === 'ai' || id === 'related') ? (
               <Plus className="h-2.5 w-2.5 shrink-0 opacity-40" />
             ) : null}
@@ -541,15 +786,13 @@ export function ArticleDetail() {
           </button>
         ))}
       </div>
-
-      {/* Persistent action toolbar — available on every tab */}
-      {articleToolbar}
+      )}
 
       {/* Tab Content */}
       <div className="flex-1 relative overflow-hidden" ref={scrollAreaRef}>
       <ScrollArea className="h-full">
         {/* Article Tab */}
-        {activeTab === 'article' && (
+        {mainTab === 'article' && (
           <>
             <article className="max-w-3xl mx-auto px-8 pt-6 pb-8">
             {hasContent ? (
@@ -626,162 +869,56 @@ export function ArticleDetail() {
           </>
         )}
 
-        {/* AI Summary Tab */}
-        {activeTab === 'ai' && (
-          <div className="max-w-3xl mx-auto p-8">
-            {hasSummary ? (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Text className="h-5 w-5 text-purple-500" />
-                    <h2 className="text-lg font-semibold text-purple-700 dark:text-purple-300">
-                      AI Summary
-                    </h2>
-                    {article.model_used && (
-                      <Badge variant="outline" className="text-xs">
-                        {article.model_used}
-                      </Badge>
-                    )}
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      const text = [
-                        article.summary_full,
-                        article.key_points?.length
-                          ? '\nKey Points:\n' + article.key_points.map(p => `• ${p}`).join('\n')
-                          : '',
-                        `\n${getDomain(article.url)}\n${article.url}`,
-                      ].filter(Boolean).join('\n')
-                      navigator.clipboard.writeText(text)
-                      showToast('Summary copied', 'success')
-                    }}
-                  >
-                    Copy
-                  </Button>
-                </div>
-
-                {article.summary_full && (
-                  <p className="text-base leading-relaxed">
-                    {smartQuotes(article.summary_full)}
-                  </p>
-                )}
-
-                {article.key_points && article.key_points.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-semibold mb-3">Key Points</h3>
-                    <ul className="space-y-2">
-                      {article.key_points.map((point, i) => (
-                        <li key={i} className="flex gap-2 text-sm">
-                          <span className="text-purple-500 shrink-0 mt-0.5">•</span>
-                          {smartQuotes(point)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="pt-4 border-t border-border">
-                  <a
-                    href={article.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-muted-foreground hover:text-purple-600 dark:hover:text-purple-400 inline-flex items-center gap-1"
-                  >
-                    Source: {getDomain(article.url)}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-16 text-muted-foreground">
-                {summarize.isPending ? (
-                  <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="h-10 w-10 animate-spin text-purple-500" />
-                    <p className="font-medium">Generating summary…</p>
-                    <p className="text-sm">This may take a few seconds</p>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-4">
-                    <Text className="h-12 w-12 opacity-20" />
-                    <div>
-                      <p className="text-lg font-medium mb-1">No summary yet</p>
-                      <p className="text-sm">Generate an AI summary to see key insights and highlights</p>
-                    </div>
-                    {article.summary_error && (
-                      <p role="alert" className="max-w-md text-sm text-destructive">
-                        Last attempt failed: {article.summary_error}
-                      </p>
-                    )}
-                    <SmartTooltip
-                      hintId="summarize-tip"
-                      title="AI Summarization"
-                      body="Generates key points, a one-sentence brief, and a full summary using Claude or GPT."
-                      side="top"
-                    >
-                      <Button onClick={handleSummarize} disabled={!!article.summary_full}>
-                        <Text className="h-4 w-4 mr-2" />
-                        Generate Summary
-                      </Button>
-                    </SmartTooltip>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Related Tab */}
-        {activeTab === 'related' && (
-          <div className="max-w-3xl mx-auto p-8">
-            {hasTriggeredRelated || relatedCount > 0 || findRelated.isPending ? (
-              <RelatedLinks
-                relatedLinks={article.related_links}
-                isLoading={findRelated.isPending}
-                error={article.related_links_error || findRelated.error?.message || null}
-                hasTriggered={hasTriggeredRelated}
-              />
-            ) : (
-              <div className="text-center py-16 text-muted-foreground">
-                <Link2 className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                <p className="text-lg font-medium mb-2">Find related articles</p>
-                <p className="text-sm mb-6">
-                  Discover semantically similar content using neural search
-                </p>
-                <Button onClick={handleFindRelated}>
-                  <Link2 className="h-4 w-4 mr-2" />
-                  Find Related Articles
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Chat Tab */}
-        {activeTab === 'chat' && hasSummary && (
-          <div className="max-w-3xl mx-auto p-8">
-            <ArticleChat
-              articleId={article.id}
-              isExpanded={true}
-            />
-          </div>
-        )}
+        {mainTab !== 'article' && sections[mainTab]}
       </ScrollArea>
 
       {/* Floating "Jump to AI Summary" chip */}
-      {hasSummary && activeTab === 'article' && showSummaryChip && (
+      {hasSummary && mainTab === 'article' && !inspectorVisible && showSummaryChip && (
         <div className="absolute bottom-6 right-6 z-10 pointer-events-none">
           <button
-            className="pointer-events-auto flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-sm font-medium shadow-lg hover:bg-purple-700 active:scale-95 transition-all animate-in slide-in-from-bottom-2 duration-200"
+            className="pointer-events-auto flex items-center gap-2 px-4 py-2 rounded-full bg-foreground text-background text-sm font-medium shadow-lg hover:opacity-90 active:scale-95 transition-all animate-in slide-in-from-bottom-2 duration-200"
             onClick={() => setActiveTab('ai')}
           >
             <Text className="h-3.5 w-3.5" />
-            AI Summary
+            Summary
           </button>
         </div>
       )}
       </div>
+    </div>
+
+      {/* Inspector: Summary, Related and Ask beside the article */}
+      {inspectorVisible && (
+        <aside
+          aria-label="Inspector"
+          className="shrink-0 border-l border-border flex flex-col bg-background"
+          style={{ width: INSPECTOR_WIDTH }}
+        >
+          <div role="tablist" aria-label="Inspector section" className="m-2 flex gap-0.5 p-0.5 rounded-md border border-input bg-muted/30 shrink-0">
+            {(['ai', 'related', 'chat'] as const).map((id) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={inspectorTab === id}
+                onClick={() => setInspectorTab(id)}
+                className={cn(
+                  'flex-1 px-2 py-1 text-xs rounded transition-colors',
+                  inspectorTab === id
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {SECTION_LABELS[id]}
+                {id === 'related' && relatedCount > 0 && ` (${relatedCount})`}
+              </button>
+            ))}
+          </div>
+          <ScrollArea className="flex-1 border-t border-border">
+            {sections[inspectorTab]}
+          </ScrollArea>
+        </aside>
+      )}
+    </div>
 
       {/* Paste HTML Dialog */}
       {showPasteDialog && (

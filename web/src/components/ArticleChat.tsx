@@ -108,7 +108,7 @@ export function ArticleChat({
         <div className="flex items-center gap-2">
           <MessageCircle className="h-4 w-4 text-blue-500" />
           <span className="font-semibold text-blue-700 dark:text-blue-300">
-            Chat About This Article
+            Ask About This Article
           </span>
           {hasChat && (
             <Badge variant="secondary" className="text-xs">

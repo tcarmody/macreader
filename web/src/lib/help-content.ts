@@ -52,13 +52,15 @@ You can also import an **OPML file** from another reader via **Settings → Impo
 
 | Key | Action |
 |-----|--------|
-| j / k | Next / previous article |
+| j / k | Next / previous article, in the order the list shows |
+| n | Next unread article |
+| i | Show or hide the inspector |
 | m | Toggle read/unread |
 | s | Bookmark (save for later) |
 | o | Open in browser |
 | / | Focus search |
 
-Articles marked **unread** have a blue left border and a filled dot. They are automatically marked read when you open them.`,
+Each row shows an unread dot, the publisher's icon, the title, and the date. Unread titles are bold. Articles are marked read when you open them.`,
   },
   {
     id: 'gs-filters',
@@ -88,12 +90,14 @@ You can also click any **feed name** or **topic** in the sidebar to filter to ju
   {
     id: 'feat-summarize',
     category: 'features',
-    title: 'AI Summarization',
-    body: `Click the **AI** tab on any article, then click **Generate Summary**. Data Points calls your configured AI provider (Anthropic Claude, OpenAI GPT, or Google Gemini) and returns:
+    title: 'Summaries',
+    body: `Click **Summarize** in the toolbar above any article. Data Points calls your configured AI provider (Anthropic Claude, OpenAI GPT, or Google Gemini) and returns:
 
 - **Key points** — bullet points of the most important facts
 - **Brief** — one sentence distillation
 - **Full summary** — 2–4 paragraph deep read
+
+The summary appears in the **Summary** section, marked **Generated**. To read it beside the article, open the inspector (the panel button at the right of the toolbar, or **i**): it shows Summary, Related and Ask next to the text when the window is wide enough.
 
 Requires an API key in **Settings → AI**. Anthropic Claude is recommended — it supports prompt caching which reduces cost ~90% on repeated summaries.`,
   },
@@ -101,12 +105,20 @@ Requires an API key in **Settings → AI**. Anthropic Claude is recommended — 
     id: 'feat-group-by-topic',
     category: 'features',
     title: 'Group articles by topic',
-    body: `In the article list toolbar, click the **Topic** grouping button (tags icon). The AI will cluster your current articles into topic groups (e.g. "AI Research", "Climate Policy").
+    body: `In the article list toolbar, open the **Group and Sort** menu and choose **Topic**. The AI will cluster your current articles into topic groups (e.g. "AI Research", "Climate Policy").
 
 **Tips:**
 - Works best with 10+ articles loaded
 - Topics are regenerated fresh each time
 - Use the **Topics** section in the sidebar to filter by a topic cluster`,
+  },
+  {
+    id: 'feat-group-by-story',
+    category: 'features',
+    title: 'Group by story',
+    body: `When several feeds cover the same event, **Group by Story** (in the list's **Group and Sort** menu) folds them into one row. The row keeps the first article's own headline and shows how many sources cover the story; click the count to see the others.
+
+It is off by default, and the list stays in its usual order. Stories are detected for the last 48 hours, so older articles stay ungrouped.`,
   },
   {
     id: 'feat-library',
@@ -242,6 +254,8 @@ OpenAI and Google models are comparable in cost. You control which provider is u
 |----------|--------|
 | j | Next article |
 | k | Previous article |
+| n | Next unread article |
+| i | Show or hide the inspector |
 | m | Toggle read/unread |
 | s | Toggle bookmark |
 | o | Open in browser |

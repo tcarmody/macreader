@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import * as api from '@/api/client'
-import type { FilterType, GroupBy, SortBy, Article, ArticleDetail, SavedSearch } from '@/types'
+import type { FilterType, GroupBy, SortBy, Article, ArticleDetail, GroupedArticlesResponse, SavedSearch } from '@/types'
 import { useSummarizationPolling } from './use-polling'
 
 // Query Keys
@@ -254,10 +254,31 @@ export function useArticle(articleId: number | null) {
   })
 }
 
-// Type for infinite query data structure
-interface InfiniteArticleData {
-  pages: Article[][]
-  pageParams: number[]
+// The shapes an article list is cached in. Every key under ['articles']
+// holds one of the first two: pages for the flat list, groups for a
+// grouped one. Search results are a plain array.
+type CachedArticles =
+  | { pages: Article[][]; pageParams: number[] }
+  | GroupedArticlesResponse
+  | Article[]
+
+/** Applies `change` to one article wherever a cached list holds it. */
+export function updateCachedArticle(
+  data: CachedArticles | undefined,
+  articleId: number,
+  change: Partial<Article>
+): CachedArticles | undefined {
+  if (!data) return data
+  const apply = (list: Article[]) =>
+    list.some((a) => a.id === articleId)
+      ? list.map((a) => (a.id === articleId ? { ...a, ...change } : a))
+      : list
+  if (Array.isArray(data)) return apply(data)
+  if ('pages' in data) return { ...data, pages: data.pages.map(apply) }
+  if ('groups' in data) {
+    return { ...data, groups: data.groups.map((g) => ({ ...g, articles: apply(g.articles) })) }
+  }
+  return data
 }
 
 export function useMarkArticleRead() {
@@ -266,22 +287,15 @@ export function useMarkArticleRead() {
     mutationFn: ({ articleId, isRead }: { articleId: number; isRead: boolean }) =>
       api.markArticleRead(articleId, isRead),
     onMutate: async ({ articleId, isRead }) => {
-      // Optimistically update article in all article list caches (infinite query structure)
-      // This prevents the article from disappearing from unread view immediately
-      queryClient.setQueriesData<InfiniteArticleData>(
-        { queryKey: ['articles'] },
-        (old) => {
-          if (!old) return old
-          return {
-            ...old,
-            pages: old.pages.map(page =>
-              page.map(article =>
-                article.id === articleId ? { ...article, is_read: isRead } : article
-              )
-            )
-          }
-        }
-      )
+      // Optimistically update the article in every cached list: flat,
+      // grouped and search. This keeps it from vanishing from the unread
+      // view at once, and lets Next Unread see it as read.
+      for (const queryKey of [['articles'], ['search']]) {
+        queryClient.setQueriesData<CachedArticles>(
+          { queryKey },
+          (old) => updateCachedArticle(old, articleId, { is_read: isRead })
+        )
+      }
 
       // Also update the individual article cache
       queryClient.setQueryData<ArticleDetail>(
@@ -299,6 +313,7 @@ export function useMarkArticleRead() {
     onError: (_, { articleId }) => {
       // On error, refetch to restore correct state
       queryClient.invalidateQueries({ queryKey: ['articles'] })
+      queryClient.invalidateQueries({ queryKey: ['search'] })
       queryClient.invalidateQueries({ queryKey: queryKeys.article(articleId) })
     },
   })

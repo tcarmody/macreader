@@ -26,6 +26,12 @@ interface AppState {
   groupBy: GroupBy
   sortBy: SortBy
   hideDuplicates: boolean
+  // Fold same-story articles into one row (off by default; the list stays chronological)
+  groupByStory: boolean
+  // Story threads the reader has opened; not persisted
+  expandedStories: number[]
+  // The Summary / Related / Ask panel beside the article
+  inspectorOpen: boolean
   searchQuery: string
   isSearching: boolean
   searchIncludeSummaries: boolean
@@ -66,6 +72,9 @@ interface AppState {
   setGroupBy: (groupBy: GroupBy) => void
   setSortBy: (sortBy: SortBy) => void
   toggleHideDuplicates: () => void
+  toggleGroupByStory: () => void
+  toggleStory: (storyId: number) => void
+  toggleInspector: () => void
   setSearchQuery: (query: string) => void
   setIsSearching: (isSearching: boolean) => void
   toggleSearchIncludeSummaries: () => void
@@ -105,6 +114,9 @@ export const useAppStore = create<AppState>()(
       groupBy: 'none',
       sortBy: 'newest',
       hideDuplicates: false,
+      groupByStory: false,
+      expandedStories: [],
+      inspectorOpen: false,
       searchQuery: '',
       isSearching: false,
       searchIncludeSummaries: true,
@@ -159,6 +171,13 @@ export const useAppStore = create<AppState>()(
       })),
       setSortBy: (sortBy) => set({ sortBy }),
       toggleHideDuplicates: () => set((state) => ({ hideDuplicates: !state.hideDuplicates })),
+      toggleGroupByStory: () => set((state) => ({ groupByStory: !state.groupByStory, expandedStories: [] })),
+      toggleStory: (storyId) => set((state) => ({
+        expandedStories: state.expandedStories.includes(storyId)
+          ? state.expandedStories.filter((id) => id !== storyId)
+          : [...state.expandedStories, storyId],
+      })),
+      toggleInspector: () => set((state) => ({ inspectorOpen: !state.inspectorOpen })),
       setSearchQuery: (query) => set({ searchQuery: query }),
       setIsSearching: (isSearching) => set({ isSearching }),
       toggleSearchIncludeSummaries: () => set((state) => ({ searchIncludeSummaries: !state.searchIncludeSummaries })),
@@ -220,6 +239,8 @@ export const useAppStore = create<AppState>()(
         groupBy: state.groupBy,
         sortBy: state.sortBy,
         hideDuplicates: state.hideDuplicates,
+        groupByStory: state.groupByStory,
+        inspectorOpen: state.inspectorOpen,
         searchIncludeSummaries: state.searchIncludeSummaries,
         casualView: state.casualView,
         readerPreview: state.readerPreview,
