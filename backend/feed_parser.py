@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse, urljoin
 from bs4 import BeautifulSoup
 
-from .url_validator import aiohttp_guard, validate_url
+from .url_validator import aiohttp_guard, validate_url_async
 
 
 @dataclass
@@ -56,7 +56,7 @@ class FeedParser:
     async def fetch(self, url: str) -> Feed:
         """Fetch and parse a feed URL."""
         # Validate URL to prevent SSRF attacks
-        validate_url(url)
+        await validate_url_async(url)
 
         # Rate limit per domain
         domain = urlparse(url).netloc
@@ -228,7 +228,7 @@ class FeedParser:
         Returns the discovered feed URL or None if not found.
         """
         # Validate URL to prevent SSRF attacks
-        validate_url(url)
+        await validate_url_async(url)
 
         headers = {"User-Agent": self.user_agent}
 

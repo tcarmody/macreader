@@ -374,12 +374,83 @@ async def refresh_single_feed(
     try:
         feed = await state.feed_parser.fetch(feed_url)
         matches = await fetch_feed_articles(feed_id, feed, article_slots)
-        state.db.update_feed_fetched(feed_id)
+        await asyncio.to_thread(state.db.update_feed_fetched, feed_id)
         return matches
     except Exception as e:
-        state.db.update_feed_fetched(feed_id, error=str(e))
+        await asyncio.to_thread(state.db.update_feed_fetched, feed_id, error=str(e))
         logger.warning("Error refreshing feed %s: %s", feed_id, e)
         return []
+
+
+def _new_items(items: list) -> list:
+    """The feed's items that aren't stored yet, each once, in feed order. Touches the database."""
+    unique = []
+    seen: set[str] = set()
+    for item in items:
+        if not item.url or item.url in seen:
+            continue
+        seen.add(item.url)
+        unique.append(item)
+    if not unique:
+        return []
+    known = state.db.existing_article_urls([item.url for item in unique])
+    return [item for item in unique if item.url not in known]
+
+
+def _store_article(
+    feed_id: int,
+    item,
+    result,
+    notification_service: NotificationService,
+) -> tuple[int | None, str | None, NotificationMatch | None]:
+    """
+    Store one new article and check it against the notification rules.
+
+    All of this is blocking database and search-index work, so a refresh runs it on a worker
+    thread. Returns the article's id (None if it was already there), the content stored, and
+    the notification match if a rule matched.
+    """
+    content = item.content
+    reading_time = None
+    word_count = None
+    featured_image = None
+    has_code_blocks = False
+    site_name = None
+
+    if result is not None:
+        content = result.content
+        # Extract enhanced metadata from fetcher result
+        reading_time = result.reading_time_minutes
+        word_count = result.word_count
+        featured_image = result.featured_image
+        has_code_blocks = result.has_code_blocks
+        site_name = result.site_name
+
+    # Add article (with source_url if available from aggregator)
+    article_id = state.db.add_article(
+        feed_id=feed_id,
+        url=item.url,
+        title=item.title,
+        content=content,
+        author=item.author,
+        published_at=item.published,
+        source_url=item.source_url,
+        reading_time_minutes=reading_time,
+        word_count=word_count,
+        featured_image=featured_image,
+        has_code_blocks=has_code_blocks,
+        site_name=site_name,
+    )
+
+    match = None
+    if article_id:
+        # Check for notification rules match
+        article = state.db.get_article(article_id)
+        if article:
+            match = notification_service.evaluate_and_record(article)
+            if match:
+                logger.info("Notification match for article %s: %s", article_id, match.match_reason)
+    return article_id, content, match
 
 
 async def fetch_feed_articles(
@@ -391,8 +462,13 @@ async def fetch_feed_articles(
     Add articles from a parsed feed to the database.
 
     Full text for summary-only items is fetched concurrently, bounded by
-    `article_slots` (shared across a full refresh). Database and search-index
-    writes stay on this coroutine, one at a time: both are single-writer.
+    `article_slots` (shared across a full refresh).
+
+    Database and search-index writes block, so none of them run on the event loop: a feed
+    with 60 new articles used to hold it for seconds, with every other request waiting. The
+    new-item check is one query on a worker thread, and each article is stored on a worker
+    thread, one after another within a feed. Feeds refreshing at once can write at the same
+    time; SQLite makes its writers take turns, and so does `SearchIndex`.
 
     Returns a list of NotificationMatch objects for articles that matched
     notification rules (for the caller to handle, e.g., send to client).
@@ -404,15 +480,9 @@ async def fetch_feed_articles(
     notification_service = NotificationService(state.db)
     slots = article_slots or asyncio.Semaphore(ARTICLE_FETCH_CONCURRENCY)
 
-    # New items only, each once, in feed order
-    new_items = []
-    seen: set[str] = set()
-    for item in feed.items:
-        if not item.url or item.url in seen:
-            continue
-        seen.add(item.url)
-        if state.db.get_article_by_url(item.url) is None:
-            new_items.append(item)
+    new_items = await asyncio.to_thread(_new_items, feed.items)
+    if not new_items:
+        return []
 
     async def full_text(item):
         """The fetcher's result for a summary-only item, or None to keep the feed's text."""
@@ -427,57 +497,26 @@ async def fetch_feed_articles(
 
     fetched = await asyncio.gather(*(full_text(item) for item in new_items))
 
+    # Auto-summarize only if setting is enabled and API key configured
+    auto_summarize = (
+        await asyncio.to_thread(state.db.get_setting, "auto_summarize", "false")
+    ).lower() == "true"
+    summarizer = await asyncio.to_thread(select_summarizer) if auto_summarize else None
+
     for item, result in zip(new_items, fetched):
-        content = item.content
-        reading_time = None
-        word_count = None
-        featured_image = None
-        has_code_blocks = False
-        site_name = None
-
-        if result is not None:
-            content = result.content
-            # Extract enhanced metadata from fetcher result
-            reading_time = result.reading_time_minutes
-            word_count = result.word_count
-            featured_image = result.featured_image
-            has_code_blocks = result.has_code_blocks
-            site_name = result.site_name
-
-        # Add article (with source_url if available from aggregator)
-        article_id = state.db.add_article(
-            feed_id=feed_id,
-            url=item.url,
-            title=item.title,
-            content=content,
-            author=item.author,
-            published_at=item.published,
-            source_url=item.source_url,
-            reading_time_minutes=reading_time,
-            word_count=word_count,
-            featured_image=featured_image,
-            has_code_blocks=has_code_blocks,
-            site_name=site_name,
+        article_id, content, match = await asyncio.to_thread(
+            _store_article, feed_id, item, result, notification_service
         )
+        if match:
+            notification_matches.append(match)
 
-        if article_id:
-            # Check for notification rules match
-            article = state.db.get_article(article_id)
-            if article:
-                match = notification_service.evaluate_and_record(article)
-                if match:
-                    notification_matches.append(match)
-                    logger.info("Notification match for article %s: %s", article_id, match.match_reason)
-
-        # Auto-summarize only if setting is enabled and API key configured
-        auto_summarize = state.db.get_setting("auto_summarize", "false").lower() == "true"
-        summarizer = select_summarizer()
-        if article_id and summarizer and content and auto_summarize:
+        if article_id and summarizer and content:
             try:
                 summary = await summarizer.summarize_async(
                     content, item.url, item.title
                 )
-                state.db.update_summary(
+                await asyncio.to_thread(
+                    state.db.update_summary,
                     article_id=article_id,
                     summary_short=summary.one_liner,
                     summary_full=summary.full_summary,
@@ -486,8 +525,9 @@ async def fetch_feed_articles(
                 )
             except Exception as e:
                 logger.warning("Error summarizing article %s: %s", item.url, e)
-                state.db.set_summary_error(
-                    article_id, describe_summary_error(e, summarizer.provider.name)
+                await asyncio.to_thread(
+                    state.db.set_summary_error,
+                    article_id, describe_summary_error(e, summarizer.provider.name),
                 )
 
     return notification_matches

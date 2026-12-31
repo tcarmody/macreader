@@ -322,6 +322,10 @@ class Database:
     def get_article_by_url(self, url: str) -> DBArticle | None:
         return self.articles.get_by_url(url)
 
+    def existing_article_urls(self, urls: list[str]) -> set[str]:
+        """Which of these URLs are already stored (a feed refresh's new-item check)."""
+        return self.articles.existing_urls(urls)
+
     def get_articles_since(
         self,
         since: datetime,

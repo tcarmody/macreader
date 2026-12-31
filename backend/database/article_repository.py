@@ -101,6 +101,19 @@ class ArticleRepository:
             ).fetchone()
             return row_to_article(row) if row else None
 
+    def existing_urls(self, urls: list[str]) -> set[str]:
+        """Which of these URLs already have an article. One connection, however many URLs."""
+        found: set[str] = set()
+        with self._db.conn() as conn:
+            for start in range(0, len(urls), 500):  # stay under SQLite's variable limit
+                chunk = urls[start:start + 500]
+                marks = ",".join("?" * len(chunk))
+                rows = conn.execute(
+                    f"SELECT url FROM articles WHERE url IN ({marks})", chunk
+                )
+                found.update(row["url"] for row in rows)
+        return found
+
     # Valid sort options mapped to SQL ORDER BY clauses
     # Note: is_read now comes from user_article_state via COALESCE
     SORT_OPTIONS = {
