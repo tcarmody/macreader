@@ -78,8 +78,15 @@ this, so iOS changes are built on a Mac.
 
 - Reading actions are in: mark read or unread and save (swipe, context menu,
   reader toolbar), Mark All as Read, share, Generate Summary, and the
-  reading settings. Feature, search, Ask and the Library come in later
-  steps.
+  reading settings.
+- Curation is in: Feature with an optional note, edit the note, Remove from
+  Featured (`iOS/MobileFeatureSheet.swift`, opened through the shared
+  `featureFlowArticle`), search, and pinning or unpinning a search. Ask and
+  the Library come in later steps.
+- **Search is global,** as on the Mac, and debounced in the list view. Pull
+  to refresh during a search runs the search again.
+- **The shell runs a pinned search when it is selected.** On the Mac the
+  sidebar view does that, so `openSavedSearch` alone only selects it.
 - **Mark All as Read covers the unread articles the list has loaded,** and
   says how many. It does not reach articles further down that were never
   fetched.

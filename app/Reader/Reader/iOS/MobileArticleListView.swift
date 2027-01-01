@@ -9,6 +9,11 @@ struct MobileArticleListView: View {
     @Binding var selectedArticleID: Article.ID?
     @Environment(\.openURL) private var openURL
     @State private var confirmMarkAllRead = false
+    @State private var searchTask: Task<Void, Never>?
+
+    private var isSearching: Bool {
+        appState.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= AppState.minSearchQueryLength
+    }
 
     /// The unread articles this list has loaded. Mark All as Read covers
     /// these, not articles further down that haven't been fetched.
@@ -33,10 +38,13 @@ struct MobileArticleListView: View {
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 MobileSaveButton(article: article)
                                     .tint(.orange)
+                                MobileFeatureButton(article: article)
+                                    .tint(.yellow)
                             }
                             .contextMenu {
                                 MobileReadButton(article: article)
                                 MobileSaveButton(article: article)
+                                MobileFeatureButton(article: article)
                                 Divider()
                                 ShareLink(item: article.originalUrl,
                                           subject: Text(article.displayTitle)) {
@@ -68,6 +76,8 @@ struct MobileArticleListView: View {
             if appState.groupedArticles.isEmpty {
                 if appState.isLoading || !appState.serverRunning {
                     ProgressView()
+                } else if isSearching {
+                    ContentUnavailableView.search(text: appState.searchQuery)
                 } else {
                     ContentUnavailableView("No Articles",
                                            systemImage: "tray",
@@ -76,7 +86,25 @@ struct MobileArticleListView: View {
             }
         }
         .refreshable {
-            await appState.reloadArticles()
+            // A refresh during a search runs the search again; reloading the
+            // sidebar's filter would replace the results.
+            if isSearching {
+                await appState.search(query: appState.searchQuery)
+            } else {
+                await appState.reloadArticles()
+            }
+        }
+        // Search is global, as on the Mac: it covers every feed whatever the
+        // sidebar has selected.
+        .searchable(text: $appState.searchQuery, prompt: "Search all articles")
+        .autocorrectionDisabled()
+        .onChange(of: appState.searchQuery) { _, query in
+            searchTask?.cancel()
+            searchTask = Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                await appState.search(query: query)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -87,6 +115,19 @@ struct MobileArticleListView: View {
                         Label("Mark All as Read", systemImage: "checkmark.circle")
                     }
                     .disabled(unreadIDs.isEmpty)
+                    if appState.canPinSearch {
+                        Button {
+                            Task { await appState.pinCurrentSearch() }
+                        } label: {
+                            Label("Pin Search", systemImage: "pin")
+                        }
+                    } else if isSearching, let pinned = appState.currentSavedSearch {
+                        Button {
+                            Task { await appState.deleteSavedSearch(id: pinned.id) }
+                        } label: {
+                            Label("Unpin Search", systemImage: "pin.slash")
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }

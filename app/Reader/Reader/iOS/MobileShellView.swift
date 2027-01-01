@@ -35,10 +35,20 @@ struct MobileShellView: View {
             appState.selectedArticleDetail = nil
             if case .savedSearch(let id, _) = filter,
                let saved = appState.savedSearches.first(where: { $0.id == id }) {
-                appState.openSavedSearch(saved)
+                // The Mac's sidebar runs a pinned search when it becomes
+                // selected; here the shell does.
+                appState.selectedFilter = saved.filter
+                Task { await appState.runSavedSearch(saved) }
                 return
             }
             appState.selectedFilter = filter
+            Task { await appState.reloadArticles() }
+        }
+        // The filter can change from outside the sidebar: unpinning the
+        // selected search falls back to All Articles.
+        .onChange(of: appState.selectedFilter) { _, filter in
+            guard sidebarSelection != filter else { return }
+            sidebarSelection = filter
             Task { await appState.reloadArticles() }
         }
         .onChange(of: selectedArticleID) { _, id in
@@ -58,6 +68,9 @@ struct MobileShellView: View {
             Button("OK") { appState.error = nil }
         } message: {
             Text(appState.error ?? "")
+        }
+        .sheet(item: $appState.featureFlowArticle) { article in
+            MobileFeatureSheet(article: article)
         }
         .sheet(isPresented: $showSettings) {
             MobileSettingsView(onSignOut: {

@@ -92,6 +92,9 @@ struct MobileReaderView: View {
                               systemImage: "text.alignleft")
                     }
                     .disabled(summarizingID != nil)
+                    if let article = appState.selectedArticle, article.id == detail.id {
+                        MobileFeatureButton(article: article)
+                    }
                     Divider()
                     Button {
                         openURL(detail.originalUrl)
@@ -152,6 +155,12 @@ struct MobileReaderView: View {
             Text(byline(detail))
                 .font(.subheadline)
                 .foregroundStyle(theme.palette.secondaryTextColor)
+            if detail.isFeatured {
+                Label(detail.featuredNote ?? "Featured", systemImage: "star.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(theme.palette.secondaryTextColor)
+                    .accessibilityLabel(detail.featuredNote.map { "Featured. \($0)" } ?? "Featured")
+            }
         }
     }
 

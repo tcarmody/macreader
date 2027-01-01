@@ -24,6 +24,13 @@ struct MobileSidebarView: View {
                     ForEach(appState.savedSearches) { saved in
                         Label(saved.name, systemImage: "pin")
                             .tag(ArticleFilter.savedSearch(saved.id, saved.query))
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    Task { await appState.deleteSavedSearch(id: saved.id) }
+                                } label: {
+                                    Label("Unpin", systemImage: "pin.slash")
+                                }
+                            }
                     }
                 }
             }
