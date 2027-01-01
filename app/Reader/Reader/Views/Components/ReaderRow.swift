@@ -75,11 +75,18 @@ struct ReaderRow: View {
     /// source line and the picture shrinks.
     static let minimumWidthForFullRow: CGFloat = 270
     /// Below this even the small picture crowds the headline out.
-    static let minimumWidthForPicture: CGFloat = 170
+    static let minimumWidthForPicture: CGFloat = 150
+
+    /// No taller than two headline lines, so the picture never sets the
+    /// height of the headline line.
+    static let restackedPictureHeight: CGFloat = 30
+
+    private var hasPictureCandidate: Bool {
+        imageURL != nil && appState.settings.listDensity != .compact
+    }
 
     private var showsPicture: Bool {
-        imageURL != nil && appState.settings.listDensity != .compact
-            && rowWidth >= Self.minimumWidthForPicture
+        hasPictureCandidate && rowWidth >= Self.minimumWidthForPicture
     }
 
     /// The narrow-list layout of a row with a picture.
@@ -136,14 +143,27 @@ struct ReaderRow: View {
             .frame(width: 16, height: 18)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: appState.settings.listDensity == .compact ? 2 : 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // Restacked, the small picture sits beside the headline only,
+                // so the source line and the preview below keep the full width
+                // (the marks and the time don't fit beside a picture).
+                HStack(alignment: isRestacked ? .top : .firstTextBaseline, spacing: 8) {
                     Text(highlightedTitle)
                         .modifier(RowHeadlineFont(theme: appState.settings.headlineTheme, isRead: isRead))
                         .foregroundStyle(isRead ? .secondary : .primary)
                         .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
+                        // Never the line that gives way if the row is a point short.
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    if !isRestacked { timeLabel }
+                    if let imageURL, isRestacked {
+                        StoryThumbnail(url: imageURL, height: Self.restackedPictureHeight)
+                    } else {
+                        timeLabel
+                    }
                 }
+                // The same height before and after the row learns its width:
+                // the list does not measure a row again when it restacks, and
+                // a taller headline line would cost the headline its second line.
+                .frame(minHeight: hasPictureCandidate ? Self.restackedPictureHeight : nil, alignment: .top)
                 HStack(spacing: 4) {
                     Text(source).lineLimit(1)
                     Spacer(minLength: 4)
@@ -153,7 +173,13 @@ struct ReaderRow: View {
                     if hasRelated { Image(systemName: "link").help("Related articles available") }
                     if hasChat { Image(systemName: "bubble.left").help("Has an Ask conversation") }
                     if isInComposer { Image(systemName: "paperplane").help("In Composer") }
-                    if isRestacked { timeLabel }
+                    if isRestacked {
+                        timeLabel.fixedSize()
+                    } else if hasPictureCandidate {
+                        // Holds the line at the height it has with the time
+                        // on it, so restacking doesn't change the row's height.
+                        timeLabel.frame(width: 0).hidden()
+                    }
                 }
                 .paneFont(.caption)
                 .foregroundStyle(.secondary)
@@ -168,9 +194,8 @@ struct ReaderRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
             // Compact rows are one line of text; a picture would double them.
-            if let imageURL, showsPicture {
-                StoryThumbnail(url: imageURL,
-                               height: isRestacked ? 36 : (appState.settings.listDensity == .spacious ? 60 : 48))
+            if let imageURL, showsPicture, !isRestacked {
+                StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .spacious ? 60 : 48)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
