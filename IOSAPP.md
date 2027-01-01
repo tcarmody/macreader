@@ -72,10 +72,68 @@ this, so iOS changes are built on a Mac.
 
 ## Known state
 
+- **Titles are decoded without the HTML importer on iOS.** `htmlDecoded`
+  used `NSAttributedString`'s importer, which on iOS runs WebKit on a nested
+  run loop. Called from a list row, that re-entered SwiftUI mid-update and
+  aborted the app on any title with an entity. iOS uses
+  `decodingHTMLEntities()`; the Mac keeps the importer.
+- **The reader's top edge is a hard scroll edge**
+  (`scrollEdgeEffectStyle(.hard, for: .top)`). A visible toolbar background
+  has no effect on iOS 26, and the soft edge left the headline legible
+  behind the buttons.
+
+- **The Simulator build is signed ad hoc, not unsigned.** Unsigned, the app
+  has no application identifier and every Keychain call fails with -34018,
+  so sign-in could not save the key. Found on the first real sign-in.
+
 - Reading actions are in: mark read or unread and save (swipe, context menu,
   reader toolbar), Mark All as Read, share, Generate Summary, and the
-  reading settings. Feature, search, Ask and the Library come in later
-  steps.
+  reading settings.
+- Curation is in: Feature with an optional note, edit the note, Remove from
+  Featured (`iOS/MobileFeatureSheet.swift`, opened through the shared
+  `featureFlowArticle`), search, and pinning or unpinning a search.
+- Ask is in (`iOS/MobileAskView.swift`): a sheet from the reader's toolbar,
+  on the same conversation the Mac shows. It calls the chat API directly,
+  as the Mac's section does.
+- The Library is in (`iOS/MobileLibraryViews.swift`): browse, read, add a
+  link, mark read, save, delete, summarize and Ask. Uploading files, and
+  the type filter and sort menu, are not. The shell swaps the list and
+  reader columns on `showLibrary`, and sets the new filter before
+  `deselectLibrary()`, which otherwise falls back to All Articles.
+- Offline reading: the API client saves the last good reply to each GET
+  (`Services/OfflineResponseCache.swift`, in Caches, 14 days, cleared at
+  sign-out) and answers from it when the backend can't be reached. Replies
+  are stored as sent and decoded the usual way. Health, search, the digest
+  and chat are never saved. So a list or article opened once can be opened
+  again without a network; nothing is fetched ahead of time. Launching
+  offline shows the saved copies under an "Offline" bar and checks every
+  15 seconds until the backend answers. Changes made offline (read, save,
+  Featured) fail and are not queued. The Mac client has no cache.
+- Background refresh (`iOS/MobileBackgroundRefresh.swift`): when iOS gives
+  the app a turn, it loads the feeds and the first page of All Articles
+  and Unread, which the offline cache saves. Scheduled each time the app
+  leaves the screen, no sooner than an hour later; iOS decides when. The
+  task identifier and the `fetch` background mode are in
+  `ReaderiOS/Info.plist`, which Xcode merges with the generated keys. It
+  does not ask the backend to refresh feeds, and sends no notifications.
+- Share extension (`ReaderiOS/Share/`, target `ReaderShare`, bundle id
+  `com.tcarmody.Reader.Share`): "Reader" in another app's share sheet
+  saves the link to the Library with a summary. It is its own small code,
+  not ReaderKit: one Keychain read and one request. It reads the key the
+  app saved through the app's own Keychain group
+  (`$(AppIdentifierPrefix)com.tcarmody.Reader` in its entitlements), so
+  the app needs no change and nobody signs in twice. That prefix is the
+  developer team, so the extension finds the key only in builds made with
+  `IOS_TEAM` set; without it the extension builds and says to sign in.
+- `make ios-device` builds for an iPhone or iPad, signed with `IOS_TEAM`.
+  Setting `IOS_TEAM` for a Simulator build changes the app's Keychain
+  prefix, so the first such build asks for sign-in once more.
+- The summary card, the summary prompt and the article body are shared by
+  both readers (`iOS/MobileReaderParts.swift`).
+- **Search is global,** as on the Mac, and debounced in the list view. Pull
+  to refresh during a search runs the search again.
+- **The shell runs a pinned search when it is selected.** On the Mac the
+  sidebar view does that, so `openSavedSearch` alone only selects it.
 - **Mark All as Read covers the unread articles the list has loaded,** and
   says how many. It does not reach articles further down that were never
   fetched.

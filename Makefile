@@ -1,4 +1,4 @@
-.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean ios ios-project ios-run ios-clean format typecheck
+.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean ios ios-project ios-device ios-run ios-clean format typecheck
 
 # Setup development environment. uv installs the Python in .python-version
 # (3.14) itself, so the system python3 doesn't matter. Install uv once with
@@ -71,13 +71,31 @@ IOS_SIMULATOR ?= iPhone 17
 IOS_DERIVED := app/Reader/build/ios
 IOS_APP := $(IOS_DERIVED)/Build/Products/Debug-iphonesimulator/Reader.app
 
+# The Apple developer team ID, from the environment. With it, Simulator
+# builds carry the team's Keychain prefix, which the share extension needs
+# to read the key the app saved.
+IOS_TEAM ?=
+IOS_TEAM_SETTING = $(if $(IOS_TEAM),DEVELOPMENT_TEAM=$(IOS_TEAM),)
+
 ios-project:
 	cd app/Reader/ReaderiOS && xcodegen generate --quiet
 
+# Signed ad hoc ("Sign to Run Locally"), which needs no Apple account. An
+# unsigned build has no application identifier, so iOS refuses it the Keychain
+# (error -34018) and sign-in can't save the API key.
 ios: ios-project
 	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcodebuild -project app/Reader/ReaderiOS/ReaderiOS.xcodeproj \
 		-scheme ReaderiOS -configuration Debug -destination 'generic/platform=iOS Simulator' \
-		-derivedDataPath $(IOS_DERIVED) CODE_SIGNING_ALLOWED=NO build
+		-derivedDataPath $(IOS_DERIVED) CODE_SIGN_IDENTITY=- $(IOS_TEAM_SETTING) build
+
+# For an iPhone or iPad: signed with the developer team in IOS_TEAM (the
+# ten-character team ID), with Xcode managing the profiles. Xcode must be
+# signed in to the Apple account (Xcode > Settings > Accounts).
+ios-device: ios-project
+	@test -n "$(IOS_TEAM)" || (echo "Set IOS_TEAM to the developer team ID"; exit 1)
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcodebuild -project app/Reader/ReaderiOS/ReaderiOS.xcodeproj \
+		-scheme ReaderiOS -configuration Debug -destination 'generic/platform=iOS' \
+		-derivedDataPath $(IOS_DERIVED) DEVELOPMENT_TEAM=$(IOS_TEAM) -allowProvisioningUpdates build
 
 ios-run: ios
 	-DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl boot "$(IOS_SIMULATOR)"

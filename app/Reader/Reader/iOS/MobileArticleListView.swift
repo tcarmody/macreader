@@ -9,6 +9,14 @@ struct MobileArticleListView: View {
     @Binding var selectedArticleID: Article.ID?
     @Environment(\.openURL) private var openURL
     @State private var confirmMarkAllRead = false
+    @State private var searchTask: Task<Void, Never>?
+    /// True from a keystroke until its search has answered. The rows on
+    /// screen are the previous list until then, so they are hidden.
+    @State private var searchPending = false
+
+    private var isSearching: Bool {
+        appState.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= AppState.minSearchQueryLength
+    }
 
     /// The unread articles this list has loaded. Mark All as Read covers
     /// these, not articles further down that haven't been fetched.
@@ -18,7 +26,7 @@ struct MobileArticleListView: View {
 
     var body: some View {
         List(selection: $selectedArticleID) {
-            ForEach(appState.groupedArticles) { group in
+            ForEach(searchPending ? [] : appState.groupedArticles) { group in
                 Section(group.title) {
                     ForEach(group.articles) { article in
                         MobileArticleRow(article: article,
@@ -33,10 +41,13 @@ struct MobileArticleListView: View {
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 MobileSaveButton(article: article)
                                     .tint(.orange)
+                                MobileFeatureButton(article: article)
+                                    .tint(.yellow)
                             }
                             .contextMenu {
                                 MobileReadButton(article: article)
                                 MobileSaveButton(article: article)
+                                MobileFeatureButton(article: article)
                                 Divider()
                                 ShareLink(item: article.originalUrl,
                                           subject: Text(article.displayTitle)) {
@@ -65,9 +76,18 @@ struct MobileArticleListView: View {
         .navigationTitle(appState.currentFilterName)
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
-            if appState.groupedArticles.isEmpty {
-                if appState.isLoading || !appState.serverRunning {
+            if searchPending {
+                ProgressView()
+                    .accessibilityLabel("Searching")
+            } else if appState.groupedArticles.isEmpty {
+                if appState.isLoading || (!appState.serverRunning && !appState.isShowingSavedCopies) {
                     ProgressView()
+                } else if isSearching {
+                    ContentUnavailableView.search(text: appState.searchQuery)
+                } else if appState.isShowingSavedCopies {
+                    ContentUnavailableView("Not Saved for Offline",
+                                           systemImage: "wifi.slash",
+                                           description: Text("Reader can't reach the backend, and this list wasn't loaded before."))
                 } else {
                     ContentUnavailableView("No Articles",
                                            systemImage: "tray",
@@ -75,8 +95,40 @@ struct MobileArticleListView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if appState.isShowingSavedCopies && !appState.groupedArticles.isEmpty {
+                Label("Offline. Showing saved articles.", systemImage: "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Spacing.xsmall)
+                    .background(.bar)
+            }
+        }
         .refreshable {
-            await appState.reloadArticles()
+            // A refresh during a search runs the search again; reloading the
+            // sidebar's filter would replace the results.
+            if isSearching {
+                await appState.search(query: appState.searchQuery)
+            } else {
+                await appState.reloadArticles()
+            }
+        }
+        // Search is global, as on the Mac: it covers every feed whatever the
+        // sidebar has selected.
+        .searchable(text: $appState.searchQuery, prompt: "Search all articles")
+        .autocorrectionDisabled()
+        .onChange(of: appState.searchQuery) { _, query in
+            searchTask?.cancel()
+            searchPending = true
+            searchTask = Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                await appState.search(query: query)
+                // A newer keystroke owns the flag if this one was cancelled.
+                guard !Task.isCancelled else { return }
+                searchPending = false
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -87,6 +139,19 @@ struct MobileArticleListView: View {
                         Label("Mark All as Read", systemImage: "checkmark.circle")
                     }
                     .disabled(unreadIDs.isEmpty)
+                    if appState.canPinSearch {
+                        Button {
+                            Task { await appState.pinCurrentSearch() }
+                        } label: {
+                            Label("Pin Search", systemImage: "pin")
+                        }
+                    } else if isSearching, let pinned = appState.currentSavedSearch {
+                        Button {
+                            Task { await appState.deleteSavedSearch(id: pinned.id) }
+                        } label: {
+                            Label("Unpin Search", systemImage: "pin.slash")
+                        }
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
@@ -161,6 +226,7 @@ struct MobileArticleRow: View {
         }
         .padding(.vertical, density.verticalPadding)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityValue(article.isRead ? "Read" : "Unread")
     }
 }

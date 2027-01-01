@@ -12,6 +12,7 @@ extension String {
     var htmlDecoded: String {
         guard contains("&") else { return self }
 
+        #if os(macOS)
         // Use NSAttributedString for comprehensive HTML entity decoding
         guard let data = self.data(using: .utf8),
               let attributedString = try? NSAttributedString(
@@ -26,7 +27,78 @@ extension String {
         }
 
         return attributedString.string
+        #else
+        // On iOS the HTML importer runs WebKit on a nested run loop. Titles are
+        // decoded inside list rows, and a run loop turning there re-enters
+        // SwiftUI mid-update and aborts ("setting value during update").
+        return decodingHTMLEntities()
+        #endif
     }
+
+    /// Decodes numeric entities and the common named ones without the HTML
+    /// importer. Anything it doesn't recognise is left as written.
+    func decodingHTMLEntities() -> String {
+        guard contains("&") else { return self }
+
+        var result = ""
+        result.reserveCapacity(count)
+        var rest = self[...]
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[..<amp]
+            let tail = rest[amp...]
+            // The longest entity name in the table is well under 12 characters.
+            if let semi = tail.prefix(12).firstIndex(of: ";"),
+               let decoded = Self.decodeEntity(tail[tail.index(after: amp)..<semi]) {
+                result.append(decoded)
+                rest = tail[tail.index(after: semi)...]
+            } else {
+                result.append("&")
+                rest = tail.dropFirst()
+            }
+        }
+        result += rest
+        return result
+    }
+
+    private static func decodeEntity(_ name: Substring) -> Character? {
+        if name.hasPrefix("#") {
+            let digits = name.dropFirst()
+            let code: UInt32?
+            if digits.hasPrefix("x") || digits.hasPrefix("X") {
+                code = UInt32(digits.dropFirst(), radix: 16)
+            } else {
+                code = UInt32(digits, radix: 10)
+            }
+            guard let code, let scalar = Unicode.Scalar(code) else { return nil }
+            return Character(scalar)
+        }
+        return namedEntities[String(name)]
+    }
+
+    private static let namedEntities: [String: Character] = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'",
+        "nbsp": "\u{00A0}", "ensp": "\u{2002}", "emsp": "\u{2003}", "thinsp": "\u{2009}",
+        "ndash": "–", "mdash": "—", "hellip": "…", "bull": "•", "middot": "·",
+        "lsquo": "‘", "rsquo": "’", "sbquo": "‚", "ldquo": "“", "rdquo": "”", "bdquo": "„",
+        "laquo": "«", "raquo": "»", "lsaquo": "‹", "rsaquo": "›", "prime": "′", "Prime": "″",
+        "copy": "©", "reg": "®", "trade": "™", "deg": "°", "plusmn": "±", "times": "×",
+        "divide": "÷", "minus": "−", "frac12": "½", "frac14": "¼", "frac34": "¾",
+        "micro": "µ", "para": "¶", "sect": "§", "dagger": "†",
+        "euro": "€", "pound": "£", "yen": "¥", "cent": "¢",
+        "larr": "←", "rarr": "→", "uarr": "↑", "darr": "↓",
+        "iexcl": "¡", "iquest": "¿", "szlig": "ß", "ccedil": "ç", "Ccedil": "Ç",
+        "ntilde": "ñ", "Ntilde": "Ñ", "oslash": "ø", "Oslash": "Ø", "aring": "å", "Aring": "Å",
+        "aelig": "æ", "AElig": "Æ",
+        "agrave": "à", "aacute": "á", "acirc": "â", "atilde": "ã", "auml": "ä",
+        "egrave": "è", "eacute": "é", "ecirc": "ê", "euml": "ë",
+        "igrave": "ì", "iacute": "í", "icirc": "î", "iuml": "ï",
+        "ograve": "ò", "oacute": "ó", "ocirc": "ô", "otilde": "õ", "ouml": "ö",
+        "ugrave": "ù", "uacute": "ú", "ucirc": "û", "uuml": "ü",
+        "Agrave": "À", "Aacute": "Á", "Acirc": "Â", "Auml": "Ä",
+        "Egrave": "È", "Eacute": "É", "Ecirc": "Ê", "Euml": "Ë",
+        "Iacute": "Í", "Oacute": "Ó", "Ocirc": "Ô", "Ouml": "Ö",
+        "Uacute": "Ú", "Uuml": "Ü",
+    ]
 }
 
 /// Article for list view (matches ArticleResponse from API)
