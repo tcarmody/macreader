@@ -10,6 +10,9 @@ struct MobileArticleListView: View {
     @Environment(\.openURL) private var openURL
     @State private var confirmMarkAllRead = false
     @State private var searchTask: Task<Void, Never>?
+    /// True from a keystroke until its search has answered. The rows on
+    /// screen are the previous list until then, so they are hidden.
+    @State private var searchPending = false
 
     private var isSearching: Bool {
         appState.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= AppState.minSearchQueryLength
@@ -23,7 +26,7 @@ struct MobileArticleListView: View {
 
     var body: some View {
         List(selection: $selectedArticleID) {
-            ForEach(appState.groupedArticles) { group in
+            ForEach(searchPending ? [] : appState.groupedArticles) { group in
                 Section(group.title) {
                     ForEach(group.articles) { article in
                         MobileArticleRow(article: article,
@@ -73,7 +76,10 @@ struct MobileArticleListView: View {
         .navigationTitle(appState.currentFilterName)
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
-            if appState.groupedArticles.isEmpty {
+            if searchPending {
+                ProgressView()
+                    .accessibilityLabel("Searching")
+            } else if appState.groupedArticles.isEmpty {
                 if appState.isLoading || !appState.serverRunning {
                     ProgressView()
                 } else if isSearching {
@@ -100,10 +106,14 @@ struct MobileArticleListView: View {
         .autocorrectionDisabled()
         .onChange(of: appState.searchQuery) { _, query in
             searchTask?.cancel()
+            searchPending = true
             searchTask = Task {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
                 await appState.search(query: query)
+                // A newer keystroke owns the flag if this one was cancelled.
+                guard !Task.isCancelled else { return }
+                searchPending = false
             }
         }
         .toolbar {
@@ -202,6 +212,7 @@ struct MobileArticleRow: View {
         }
         .padding(.vertical, density.verticalPadding)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityValue(article.isRead ? "Read" : "Unread")
     }
 }

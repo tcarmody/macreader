@@ -12,6 +12,8 @@ struct MobileReaderView: View {
     @State private var articleHeight: CGFloat = 200
     /// The article a summary is being generated for, if any.
     @State private var summarizingID: Int?
+    /// The article whose body the web view has finished loading.
+    @State private var loadedBodyID: Int?
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
 
@@ -33,6 +35,9 @@ struct MobileReaderView: View {
         // palette's appearance is set for this view's content only.
         .environment(\.colorScheme, theme.palette.colorScheme ?? systemScheme)
         .navigationBarTitleDisplayMode(.inline)
+        // The headline scrolls under the bar; without a bar background it
+        // stays legible behind the buttons.
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
     }
 
     private func reader(_ detail: ArticleDetail) -> some View {
@@ -52,8 +57,17 @@ struct MobileReaderView: View {
                                    fontFamily: appState.settings.contentTypeface.cssFontFamily,
                                    theme: theme,
                                    accessibilityContrast: contrast == .increased,
-                                   reduceTransparency: reduceTransparency)
+                                   reduceTransparency: reduceTransparency,
+                                   onLoaded: { loadedBodyID = detail.id })
                         .frame(height: articleHeight)
+                        .opacity(loadedBodyID == detail.id ? 1 : 0)
+                        .overlay(alignment: .top) {
+                            if loadedBodyID != detail.id {
+                                ProgressView()
+                                    .padding(.top, Spacing.large)
+                                    .accessibilityLabel("Loading article")
+                            }
+                        }
                 } else {
                     Text("This article has no text yet. Open it in Safari to read it at the source.")
                         .font(.callout)

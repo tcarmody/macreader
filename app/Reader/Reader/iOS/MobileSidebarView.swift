@@ -92,12 +92,14 @@ struct MobileSidebarView: View {
         Label(title, systemImage: symbol)
             .badge(count)
             .tag(filter)
+            .accessibilityAddTraits(.isButton)
     }
 
     private func feedRow(_ feed: Feed) -> some View {
         Label(feed.name, systemImage: feed.fetchError == nil ? "dot.radiowaves.up.forward" : "exclamationmark.triangle")
             .badge(feed.unreadCount)
             .tag(ArticleFilter.feed(feed.id))
+            .accessibilityAddTraits(.isButton)
             .accessibilityHint(feed.fetchError == nil ? "" : "This feed's last fetch failed")
     }
 }
