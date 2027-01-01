@@ -9,7 +9,9 @@ extension AppState {
             do {
                 try await action()
             } catch {
-                if !error.isCancellation {
+                if error.isOffline {
+                    self.error = "You're offline, so that change wasn't saved. Try again when you're connected."
+                } else if !error.isCancellation {
                     self.error = error.localizedDescription
                 }
             }

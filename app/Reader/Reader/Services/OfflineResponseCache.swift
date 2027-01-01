@@ -53,6 +53,14 @@ nonisolated struct OfflineResponseCache: Sendable {
         return try? Data(contentsOf: file(for: url))
     }
 
+    /// Whether a reply saved within `age` is on disk.
+    func hasData(for url: URL, newerThan age: TimeInterval, now: Date = Date()) -> Bool {
+        guard Self.isCacheable(path: url.path) else { return false }
+        let values = try? file(for: url).resourceValues(forKeys: [.contentModificationDateKey])
+        guard let modified = values?.contentModificationDate else { return false }
+        return now.timeIntervalSince(modified) <= age
+    }
+
     /// Removes replies older than `maxAge`.
     func prune(now: Date = Date()) {
         let manager = FileManager.default

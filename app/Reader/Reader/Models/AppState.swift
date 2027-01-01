@@ -99,6 +99,10 @@ class AppState: ObservableObject {
     }
 
     internal var healthCheckTask: Task<Void, Never>?
+    /// iOS: saving the list's articles for offline reading.
+    internal var offlineSaveTask: Task<Void, Never>?
+    /// iOS: the selected article has no saved copy and there is no network.
+    @Published var selectedArticleUnavailableOffline = false
     private var networkCancellable: AnyCancellable?
 
     // UI state
@@ -447,6 +451,7 @@ class AppState: ObservableObject {
 
             updateDockBadge()
             indexArticlesForSpotlight()
+            saveListForOffline()
         } catch {
             self.error = error.localizedDescription
         }

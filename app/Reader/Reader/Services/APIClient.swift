@@ -106,6 +106,29 @@ final class APIClient {
         return try await get(path: "/articles/\(id)")
     }
 
+    /// Saves these articles for reading without a network: fetches each one
+    /// that has no copy from the last day, one at a time so the shared
+    /// backend isn't crowded. Stops at the first sign of no network. Returns
+    /// how many were fetched. Does nothing on a client without a cache.
+    @discardableResult
+    func saveArticlesForOffline(ids: [Int], maxAge: TimeInterval = 24 * 60 * 60) async -> Int {
+        guard let offlineCache else { return 0 }
+        var fetched = 0
+        for id in ids {
+            if Task.isCancelled { break }
+            let path = "/articles/\(id)"
+            if offlineCache.hasData(for: buildURL(path: path), newerThan: maxAge) { continue }
+            do {
+                let _: ArticleDetail = try await get(path: path, retry: false)
+                fetched += 1
+            } catch {
+                // Offline or cancelled ends the run; one bad article doesn't.
+                if error.isOffline || error.isCancellation { break }
+            }
+        }
+        return fetched
+    }
+
     /// Same-event article groups published between `since` and `until`.
     func getStoryGroups(since: Date, until: Date) async throws -> [StoryGroupResponse] {
         let format = ISO8601DateFormatter()
