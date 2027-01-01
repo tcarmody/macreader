@@ -110,7 +110,9 @@ extension AppState {
             selectedArticleDetail = detail
 
             if settings.markReadOnOpen && !article.isRead {
-                try await markRead(articleId: article.id)
+                // The article is on screen; failing to mark it read (offline,
+                // say) is no reason to close it.
+                try? await markRead(articleId: article.id)
             }
         } catch {
             if selectedArticle?.id == article.id && !error.isCancellation {

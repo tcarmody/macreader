@@ -8,6 +8,8 @@ final class APIClient {
     private let session: URLSession
     private let retryDelays: [TimeInterval]
     private let reconnect: BackendReconnectState
+    /// Where GET replies are saved for reading without a network. Nil on the Mac.
+    private let offlineCache: OfflineResponseCache?
 
     /// The hosted backend that both this app and the web app share. Featuring,
     /// reading state, etc. all write here so they're visible to every user.
@@ -23,7 +25,11 @@ final class APIClient {
     ///   - apiKey: the shared `AUTH_API_KEY`; attached as `X-API-Key` on every
     ///     request. Defaults to the value stored in the Keychain.
     convenience init(baseURL: URL = APIClient.defaultBaseURL) {
+        #if os(iOS)
+        self.init(baseURL: baseURL, apiKey: KeychainService.shared.backendAPIKey(), offlineCache: .shared)
+        #else
         self.init(baseURL: baseURL, apiKey: KeychainService.shared.backendAPIKey())
+        #endif
     }
 
     /// - Parameters:
@@ -35,7 +41,8 @@ final class APIClient {
         apiKey: String?,
         session: URLSession? = nil,
         retryDelays: [TimeInterval] = APIClient.defaultRetryDelays,
-        reconnect: BackendReconnectState = .shared
+        reconnect: BackendReconnectState = .shared,
+        offlineCache: OfflineResponseCache? = nil
     ) {
         self.baseURL = baseURL
         let config = URLSessionConfiguration.default
@@ -45,6 +52,7 @@ final class APIClient {
         self.session = session ?? URLSession(configuration: config)
         self.retryDelays = retryDelays
         self.reconnect = reconnect
+        self.offlineCache = offlineCache
     }
 
     // MARK: - Health
@@ -712,10 +720,22 @@ final class APIClient {
         queryItems: [URLQueryItem] = [],
         retry: Bool = true
     ) async throws -> T {
-        let request = URLRequest(url: buildURL(path: path, queryItems: queryItems))
-        let data = try await send(request, retry: retry)
+        let url = buildURL(path: path, queryItems: queryItems)
+        let data: Data
         do {
-            return try JSONHelper.decode(T.self, from: data)
+            data = try await send(URLRequest(url: url), retry: retry)
+        } catch let urlError as URLError {
+            // No network: the last good reply, if one was saved. Only a
+            // failure to reach the backend counts; its own errors are thrown.
+            guard urlError.code != .cancelled,
+                  let saved = offlineCache?.data(for: url),
+                  let value = try? JSONHelper.decode(T.self, from: saved) else { throw urlError }
+            return value
+        }
+        do {
+            let value = try JSONHelper.decode(T.self, from: data)
+            offlineCache?.store(data, for: url)
+            return value
         } catch let decodingError as DecodingError {
             let errorMessage = Self.formatDecodingError(decodingError)
             print("❌ Decoding error for \(path): \(errorMessage)")

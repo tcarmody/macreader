@@ -17,6 +17,7 @@ struct MobileSidebarView: View {
                 filterRow(.all, "All Articles", "tray.full")
                 filterRow(.bookmarked, "Saved", "bookmark")
                 filterRow(.featured, "Featured", "star")
+                filterRow(.library, "Library", "books.vertical")
             }
 
             if !appState.savedSearches.isEmpty {
@@ -24,6 +25,13 @@ struct MobileSidebarView: View {
                     ForEach(appState.savedSearches) { saved in
                         Label(saved.name, systemImage: "pin")
                             .tag(ArticleFilter.savedSearch(saved.id, saved.query))
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    Task { await appState.deleteSavedSearch(id: saved.id) }
+                                } label: {
+                                    Label("Unpin", systemImage: "pin.slash")
+                                }
+                            }
                     }
                 }
             }
@@ -85,12 +93,20 @@ struct MobileSidebarView: View {
         Label(title, systemImage: symbol)
             .badge(count)
             .tag(filter)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(count > 0 ? "\(count) unread" : "")
+            .accessibilityAddTraits(.isButton)
     }
 
     private func feedRow(_ feed: Feed) -> some View {
         Label(feed.name, systemImage: feed.fetchError == nil ? "dot.radiowaves.up.forward" : "exclamationmark.triangle")
             .badge(feed.unreadCount)
             .tag(ArticleFilter.feed(feed.id))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(feed.name)
+            .accessibilityValue(feed.unreadCount > 0 ? "\(feed.unreadCount) unread" : "")
+            .accessibilityAddTraits(.isButton)
             .accessibilityHint(feed.fetchError == nil ? "" : "This feed's last fetch failed")
     }
 }

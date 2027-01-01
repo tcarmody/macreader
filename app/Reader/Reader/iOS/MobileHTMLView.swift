@@ -16,6 +16,9 @@ struct MobileHTMLView: UIViewRepresentable {
     var theme: ArticleTheme = .auto
     var accessibilityContrast: Bool = false
     var reduceTransparency: Bool = false
+    /// Called when the page has finished loading, so the reader can swap
+    /// its progress indicator for the article.
+    var onLoaded: () -> Void = {}
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -56,6 +59,9 @@ struct MobileHTMLView: UIViewRepresentable {
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
                 \(ReaderHTML.styles(fontFamily: fontFamily, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
+                /* The reader's own surface shows through, so the article has no
+                   tinted block or edge of its own. */
+                html, body { background: transparent; }
                 body { padding: 0; border-radius: 0; -webkit-text-size-adjust: 100%; }
             </style>
         </head>
@@ -93,6 +99,10 @@ struct MobileHTMLView: UIViewRepresentable {
             DispatchQueue.main.async { [parent] in
                 parent.height = newHeight
             }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            parent.onLoaded()
         }
 
         /// A tapped link opens in the browser; the page itself never navigates.
