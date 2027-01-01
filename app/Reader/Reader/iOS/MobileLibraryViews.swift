@@ -154,6 +154,7 @@ struct MobileLibraryReaderView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var systemScheme
     @State private var summarizingID: Int?
+    @State private var reading = ArticleReading()
     @State private var showAsk = false
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
@@ -203,7 +204,8 @@ struct MobileLibraryReaderView: View {
                                         theme: theme) { summarize(detail.id) }
                 }
                 if let content = item.content, !content.isEmpty {
-                    MobileArticleBody(itemID: item.id, html: item.renderedContent)
+                    MobileArticleBody(itemID: item.id, html: item.renderedContent,
+                                      scrollProxy: proxy, reading: $reading)
                 } else {
                     Text("This item has no text yet.")
                         .font(.callout)
@@ -214,6 +216,7 @@ struct MobileLibraryReaderView: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .overlay(alignment: .top) { MobileReadingStrip(reading: reading, theme: theme) }
         }
         .id(detail.id)
         .scrollEdgeEffectStyle(.hard, for: .top)

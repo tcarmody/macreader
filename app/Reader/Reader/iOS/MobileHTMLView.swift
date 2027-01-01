@@ -22,10 +22,14 @@ struct MobileHTMLView: UIViewRepresentable {
     /// Called when the page has finished loading, so the reader can swap
     /// its progress indicator for the article.
     var onLoaded: () -> Void = {}
+    /// Called with where each outlined heading is, in points from the top of
+    /// the page, whenever the page's layout settles.
+    var onHeadingTops: (([CGFloat]) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "heightHandler")
+        configuration.userContentController.add(context.coordinator, name: "outlineHandler")
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -51,6 +55,7 @@ struct MobileHTMLView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "heightHandler")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "outlineHandler")
     }
 
     private var document: String {
@@ -71,9 +76,11 @@ struct MobileHTMLView: UIViewRepresentable {
         <body>
             \(html)
             <script>
+                \(ArticleOutline.reportScript)
                 function reportHeight() {
                     setTimeout(function() {
                         window.webkit.messageHandlers.heightHandler.postMessage(document.body.scrollHeight);
+                        reportOutline();
                     }, 50);
                 }
                 window.onload = reportHeight;
@@ -90,12 +97,21 @@ struct MobileHTMLView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: MobileHTMLView
         var lastPage: String?
+        private var lastHeadingTops: [CGFloat]?
 
         init(_ parent: MobileHTMLView) {
             self.parent = parent
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "outlineHandler", let values = message.body as? [NSNumber] {
+                let tops = values.map { CGFloat(truncating: $0) }
+                guard tops != lastHeadingTops else { return }
+                lastHeadingTops = tops
+                let report = parent.onHeadingTops
+                DispatchQueue.main.async { report?(tops) }
+                return
+            }
             guard message.name == "heightHandler", let value = message.body as? NSNumber else { return }
             let newHeight = CGFloat(truncating: value)
             guard newHeight > 0, abs(newHeight - parent.height) > 1 else { return }

@@ -10,6 +10,7 @@ struct MobileReaderView: View {
     /// The article a summary is being generated for, if any.
     @State private var summarizingID: Int?
     @State private var showAsk = false
+    @State private var reading = ArticleReading()
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
 
@@ -57,7 +58,8 @@ struct MobileReaderView: View {
                 if let content = detail.content, !content.isEmpty {
                     // The title is already above, so the article's own copy goes.
                     MobileArticleBody(itemID: "feed-\(detail.id)",
-                                      html: ReaderHTML.removingRepeatedTitle(from: content, title: detail.displayTitle))
+                                      html: ReaderHTML.removingRepeatedTitle(from: content, title: detail.displayTitle),
+                                      scrollProxy: proxy, reading: $reading)
                 } else {
                     Text("This article has no text yet. Open it in Safari to read it at the source.")
                         .font(.callout)
@@ -68,6 +70,7 @@ struct MobileReaderView: View {
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .overlay(alignment: .top) { MobileReadingStrip(reading: reading, theme: theme) }
         }
         .id(detail.id)
         // The headline scrolls under the bar. The default soft edge leaves it

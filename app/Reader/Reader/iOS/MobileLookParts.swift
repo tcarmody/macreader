@@ -97,3 +97,41 @@ struct MobileBriefingLine: View {
     }
 }
 #endif
+
+#if os(iOS)
+/// Under the bar while an article is being read: the section the reader is
+/// in, how far through they are, and a hairline that fills as they go.
+struct MobileReadingStrip: View {
+    let reading: ArticleReading
+    let theme: ArticleTheme
+
+    var body: some View {
+        if reading.hasStarted {
+            VStack(spacing: 0) {
+                HStack(spacing: Spacing.small) {
+                    Text(reading.section ?? "")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(reading.percent)% read")
+                        .monospacedDigit()
+                }
+                .font(.caption)
+                .foregroundStyle(theme.palette.secondaryTextColor)
+                .padding(.horizontal, Spacing.large)
+                .padding(.vertical, Spacing.xsmall + 2)
+                GeometryReader { proxy in
+                    Rectangle()
+                        .fill(theme.palette.accentColor)
+                        .frame(width: proxy.size.width * CGFloat(reading.percent) / 100)
+                }
+                .frame(height: 2)
+            }
+            .background(theme.palette.backgroundColor)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Reading progress")
+            .accessibilityValue(reading.section.map { "\(reading.percent) percent, in \($0)" }
+                                ?? "\(reading.percent) percent")
+        }
+    }
+}
+#endif

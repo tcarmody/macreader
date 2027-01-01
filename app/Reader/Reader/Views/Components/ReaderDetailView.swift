@@ -20,6 +20,8 @@ struct ReaderDetailView: View {
     @State private var showDelete = false
     @State private var summaryTask: Task<Void, Never>?
     @State private var scrollOffsets: [DetailTab: CGFloat] = [:]
+    /// Where the reader is in the article, for the status bar.
+    @State private var reading = ArticleReading()
     /// The inspector's section, remembered per window.
     @SceneStorage("reader.inspectorTab") private var inspectorTab: DetailTab = .ai
 
@@ -171,7 +173,11 @@ struct ReaderDetailView: View {
                                       showsSummaryLink: !appState.inspectorVisible,
                                       onShowSummary: { activeTab = .ai })
                 }
-                HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
+                OutlinedArticle(html: item.renderedContent,
+                                scrollTo: { id in scrollState.scrollProxy?.scrollTo(id, anchor: .top) },
+                                textColor: theme.textColor, secondaryColor: theme.secondaryTextColor,
+                                reading: $reading) { html, onHeadingTops in
+                HTMLContentView(html: html, dynamicHeight: $contentHeight,
                     fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
                     lineHeight: lineSpacing.multiplier,
                     fontFamily: appState.settings.articleTextCSSFontFamily,
@@ -182,8 +188,10 @@ struct ReaderDetailView: View {
                         if appState.readerSelection != text { appState.readerSelection = text }
                     },
                     onQuote: { perform(.quote) },
+                    onHeadingTops: onHeadingTops,
                     quoteSource: ComposerQuoteLink.Source(title: item.title, url: item.url))
                     .frame(height: contentHeight)
+                }
             } else {
                 ContentUnavailableView {
                     Label("No Content Available", systemImage: "doc.text")
@@ -276,6 +284,9 @@ struct ReaderDetailView: View {
             } else {
                 if let readTime = item.readTime { Text(readTime) }
                 if item.summaryFull != nil { Label("Summarized", systemImage: FeatureSymbol.summarize) }
+            }
+            if activeTab == .article, let section = reading.section {
+                Text(section).truncationMode(.tail).layoutPriority(-1)
             }
             Spacer(minLength: 4)
             Text("\(Int(scrollState.scrollProgress * 100))%")

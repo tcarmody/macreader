@@ -12,11 +12,27 @@ struct MobileArticleBody: View {
     /// Identifies the item, so a new one starts hidden until it loads.
     let itemID: String
     let html: String
+    /// The reader's scroll view, for the outline's jumps.
+    let scrollProxy: ScrollViewProxy
+    /// Where the reader is in the article, for the strip under the bar.
+    @Binding var reading: ArticleReading
 
     @State private var height: CGFloat = 200
     @State private var loadedID: String?
 
     var body: some View {
+        let palette = appState.settings.articleTheme.palette
+        // The bar and the reading strip cover the top of the scroll view.
+        OutlinedArticle(html: html,
+                        scrollTo: { id in scrollProxy.scrollTo(id, anchor: .top) },
+                        textColor: palette.textColor, secondaryColor: palette.secondaryTextColor,
+                        topAllowance: 150, spacing: Spacing.large,
+                        reading: $reading) { html, onHeadingTops in
+            page(html: html, onHeadingTops: onHeadingTops)
+        }
+    }
+
+    private func page(html: String, onHeadingTops: @escaping ([CGFloat]) -> Void) -> some View {
         MobileHTMLView(html: html,
                        height: $height,
                        fontSize: appState.settings.articleFontSize.bodyFontSize * appState.settings.articleTextScale,
@@ -26,7 +42,8 @@ struct MobileArticleBody: View {
                        theme: appState.settings.articleTheme,
                        accessibilityContrast: contrast == .increased,
                        reduceTransparency: reduceTransparency,
-                       onLoaded: { loadedID = itemID })
+                       onLoaded: { loadedID = itemID },
+                       onHeadingTops: onHeadingTops)
             .frame(height: height)
             .opacity(loadedID == itemID ? 1 : 0)
             .overlay(alignment: .top) {
