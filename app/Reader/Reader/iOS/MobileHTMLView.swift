@@ -75,15 +75,25 @@ struct MobileHTMLView: UIViewRepresentable {
         </head>
         <body>
             \(html)
+            <div id="reader-page-end" style="clear: both; height: 1px; margin: 0; padding: 0;"></div>
             <script>
                 \(ArticleOutline.reportScript)
+                // The page's height is where its content ends, measured at a
+                // mark after the last element and rounded up. (The body's
+                // scrollHeight rounds down and can leave the last line cut.)
+                var pageEnd = document.getElementById('reader-page-end');
                 function reportHeight() {
                     setTimeout(function() {
-                        window.webkit.messageHandlers.heightHandler.postMessage(document.body.scrollHeight);
+                        var end = pageEnd.getBoundingClientRect().bottom + window.scrollY;
+                        var height = Math.ceil(Math.max(end, document.body.getBoundingClientRect().bottom + window.scrollY)) + 2;
+                        window.webkit.messageHandlers.heightHandler.postMessage(height);
                         reportOutline();
                     }, 50);
                 }
                 window.onload = reportHeight;
+                // Bundled typefaces arrive after the first layout and change
+                // where lines break.
+                if (document.fonts && document.fonts.ready) { document.fonts.ready.then(reportHeight); }
                 document.querySelectorAll('img').forEach(function(img) { img.onload = reportHeight; });
                 if (typeof ResizeObserver !== 'undefined') {
                     new ResizeObserver(reportHeight).observe(document.body);
@@ -122,6 +132,10 @@ struct MobileHTMLView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             parent.onLoaded()
+            // A page reloaded while the reader is far down it (the text size
+            // changed, say) is not drawn there until something asks.
+            webView.setNeedsLayout()
+            webView.scrollView.setNeedsDisplay()
         }
 
         /// A tapped link opens in the browser; the page itself never navigates.
