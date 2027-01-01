@@ -247,8 +247,8 @@ export function LibraryList() {
                   <div className="flex items-start gap-2">
                     <Icon className="h-4 w-4 mt-0.5 text-muted-foreground flex-shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <h3 className="headline text-sm font-bold line-clamp-2">
-                        {item.title}
+                      <h3 className="text-sm line-clamp-2">
+                        <span className="headline">{item.title}</span>
                       </h3>
                       <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                         <Badge variant="outline" className="text-[10px]">
@@ -566,7 +566,7 @@ export function LibraryItemDetail() {
             <Badge variant="outline" className="mb-2">
               {item.content_type.toUpperCase()}
             </Badge>
-            <h1 className="headline text-3xl font-extrabold mb-4 leading-tight">{item.title}</h1>
+            <h1 className="mb-4 text-3xl leading-tight"><span className="headline">{item.title}</span></h1>
             {item.url && (
               <p className="text-sm text-muted-foreground">
                 {getDomain(item.url)}

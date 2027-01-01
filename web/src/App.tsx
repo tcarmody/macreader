@@ -17,6 +17,7 @@ import { HelpPanel } from '@/components/HelpPanel'
 import { CasualApp } from '@/components/casual/CasualApp'
 import { Group, Panel, ResizeHandle, useDefaultLayout } from '@/components/ui/resizable'
 import { useAppStore, applyTheme, applyDesignStyle } from '@/store/app-store'
+import { applyTypeTheme } from '@/lib/type-themes'
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts'
 import { useAuthStatus } from '@/hooks/use-queries'
 
@@ -46,7 +47,7 @@ const queryClient = new QueryClient({
 })
 
 function AppContent() {
-  const { currentView, theme, designStyle, apiConfig, sidebarCollapsed, readerPreview } = useAppStore()
+  const { currentView, theme, designStyle, typeTheme, apiConfig, sidebarCollapsed, readerPreview } = useAppStore()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [addFeedOpen, setAddFeedOpen] = useState(false)
   const [feedManagerOpen, setFeedManagerOpen] = useState(false)
@@ -67,6 +68,11 @@ function AppContent() {
   useEffect(() => {
     applyDesignStyle(designStyle)
   }, [designStyle])
+
+  // Apply the type theme (headline and article-text faces)
+  useEffect(() => {
+    applyTypeTheme(typeTheme)
+  }, [typeTheme])
 
   // Entering/leaving reader preview flips content visibility (admin vs reader).
   // Drop content cached under the other context so lists refetch faithfully.

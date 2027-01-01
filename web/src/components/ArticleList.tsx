@@ -450,12 +450,14 @@ function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2">
             <span className={cn(
-              'headline flex-1 min-w-0 text-sm leading-5 line-clamp-2',
-              article.is_read ? 'font-semibold text-muted-foreground' : 'font-extrabold'
+              'flex-1 min-w-0 text-sm leading-5 line-clamp-2',
+              article.is_read && 'text-muted-foreground'
             )}>
-              {searchQuery ? (
-                <HighlightedText text={article.title} query={searchQuery} />
-              ) : article.title}
+              <span className={cn('headline', article.is_read && 'headline-read')}>
+                {searchQuery ? (
+                  <HighlightedText text={article.title} query={searchQuery} />
+                ) : article.title}
+              </span>
             </span>
             <time
               dateTime={article.published_at}

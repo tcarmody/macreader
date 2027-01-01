@@ -16,8 +16,9 @@ export default {
     extend: {
       fontFamily: {
         // Headlines and article text; everything else stays the system font.
-        headline: ['"Libre Franklin Variable"', '"Helvetica Neue"', 'system-ui', 'sans-serif'],
-        reading: ['"Newsreader Variable"', '"New York"', '"Iowan Old Style"', 'Georgia', 'serif'],
+        // The faces come from the type theme (index.css, "Typefaces").
+        headline: ['var(--font-headline)'],
+        reading: ['var(--font-reading)'],
       },
       colors: {
         border: "hsl(var(--border))",

@@ -607,21 +607,78 @@
   @apply bg-muted-foreground/50;
 }
 
-/* Typefaces. Headlines are Libre Franklin, extra bold; article text is
-   Newsreader. Labels, summaries and controls stay in the system font. */
-.headline {
-  @apply font-headline;
-  letter-spacing: -0.01em;
+/* Typefaces. A type theme (src/lib/type-themes.ts) pairs a headline face
+   with an article-text face; labels, summaries and controls stay in the
+   system font. :root is Front Page, the default: Libre Franklin extra bold
+   over Newsreader. Each other theme overrides the variables it changes. */
+:root {
+  --font-headline: 'Libre Franklin Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: 'Newsreader Variable', 'New York', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 800;
+  --headline-weight-read: 600;
+  --headline-tracking: -0.01em;
+  --headline-scale: 1;
+  --reading-size: 1.1875rem;
 }
 
-h1.headline {
-  letter-spacing: -0.02em;
+.type-bulletin {
+  --font-headline: 'Schibsted Grotesk Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: 'Literata Variable', Charter, Georgia, serif;
+  --headline-weight: 600;
+  --headline-weight-read: 400;
+  --headline-tracking: -0.015em;
+  --reading-size: 1.0625rem;
+}
+
+.type-wire {
+  --font-headline: 'Schibsted Grotesk Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: Charter, 'Bitstream Charter', 'Charis SIL', Georgia, serif;
+  --headline-tracking: -0.02em;
+  --reading-size: 1.0625rem;
+}
+
+.type-standard {
+  --font-headline: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --font-reading: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 700;
+  --headline-weight-read: 400;
+  --headline-tracking: -0.005em;
+  --headline-scale: 1.03;
+  --reading-size: 1.125rem;
+}
+
+.type-metro {
+  --font-headline: system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --font-reading: Avenir, 'Avenir Next', system-ui, 'Helvetica Neue', sans-serif;
+  --headline-tracking: -0.02em;
+  --reading-size: 1.0625rem;
+}
+
+.type-paperback {
+  --font-headline: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --font-reading: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 600;
+  --headline-weight-read: 400;
+  --headline-tracking: 0;
+  --headline-scale: 1.16;
+  --reading-size: 1.3125rem;
+}
+
+.headline {
+  font-family: var(--font-headline);
+  font-weight: var(--headline-weight);
+  font-size: calc(1em * var(--headline-scale));
+  letter-spacing: var(--headline-tracking);
+}
+
+.headline.headline-read {
+  font-weight: var(--headline-weight-read);
 }
 
 /* Article content styling */
 .article-content {
   @apply prose prose-slate dark:prose-invert max-w-none font-reading;
-  font-size: 1.1875rem;
+  font-size: var(--reading-size);
   line-height: 1.6;
 }
 
@@ -629,8 +686,9 @@ h1.headline {
 .article-content h2,
 .article-content h3,
 .article-content h4 {
-  @apply font-headline font-extrabold;
-  letter-spacing: -0.02em;
+  font-family: var(--font-headline);
+  font-weight: var(--headline-weight);
+  letter-spacing: var(--headline-tracking);
 }
 
 .article-content pre,

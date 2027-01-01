@@ -1,10 +1,17 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-// Reader's two faces, served from the app itself: Libre Franklin for
-// headlines, Newsreader for article text (see index.css, "Typefaces").
+// The default type theme's faces, served from the app itself: Libre Franklin
+// for headlines, Newsreader for article text (see index.css, "Typefaces").
 import '@fontsource-variable/libre-franklin/wght.css'
 import '@fontsource-variable/newsreader/opsz.css'
 import '@fontsource-variable/newsreader/opsz-italic.css'
+// The other type themes' faces (src/lib/type-themes.ts). A browser downloads
+// a font file only when a theme that uses it is on screen.
+import '@fontsource-variable/schibsted-grotesk/wght.css'
+import '@fontsource-variable/literata/opsz.css'
+import '@fontsource-variable/literata/opsz-italic.css'
+import '@fontsource-variable/eb-garamond/wght.css'
+import '@fontsource-variable/eb-garamond/wght-italic.css'
 import './index.css'
 import App from './App'
 

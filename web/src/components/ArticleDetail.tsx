@@ -377,8 +377,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
 
   const articleHeader = (
     <header className="max-w-3xl mx-auto px-8 pt-6 pb-4">
-      <h1 className="headline text-3xl font-extrabold mb-3 leading-tight">
-        {article.title}
+      <h1 className="mb-3 text-3xl leading-tight"><span className="headline">{article.title}</span>
       </h1>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
