@@ -78,6 +78,53 @@ final class OfflineResponseCacheTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
     }
 
+    private func article(_ id: Int) -> String {
+        #"{"id":\#(id),"feed_id":2,"url":"https://example.com/\#(id)","title":"T","is_read":false,"is_bookmarked":false,"created_at":"2026-12-01T08:00:00Z"}"#
+    }
+
+    func testSavingForOfflineFetchesOnlyWhatIsMissing() async throws {
+        let client = makeClient(cache: cache)
+        ScriptedURLProtocol.script([.status(200, article(1)), .status(200, article(2))])
+        let first = await client.saveArticlesForOffline(ids: [1, 2])
+        XCTAssertEqual(first, 2)
+
+        ScriptedURLProtocol.script([.status(200, article(3))])
+        let second = await client.saveArticlesForOffline(ids: [1, 2, 3])
+        XCTAssertEqual(second, 1)
+        XCTAssertEqual(ScriptedURLProtocol.requests, ["GET /articles/3"])
+
+        // The saved copy opens with no network.
+        ScriptedURLProtocol.script([.failure(.notConnectedToInternet)])
+        let offline = try await client.getArticle(id: 2)
+        XCTAssertEqual(offline.id, 2)
+    }
+
+    func testSavingForOfflineStopsWhenTheNetworkGoes() async {
+        let client = makeClient(cache: cache)
+        ScriptedURLProtocol.script([.status(200, article(1)), .failure(.notConnectedToInternet), .status(200, article(3))])
+
+        let fetched = await client.saveArticlesForOffline(ids: [1, 2, 3])
+
+        XCTAssertEqual(fetched, 1)
+        XCTAssertEqual(ScriptedURLProtocol.requests.count, 2)
+    }
+
+    func testSavingForOfflineSkipsAnArticleTheBackendRefuses() async {
+        let client = makeClient(cache: cache)
+        ScriptedURLProtocol.script([.status(404, "gone"), .status(200, article(2))])
+
+        let fetched = await client.saveArticlesForOffline(ids: [1, 2])
+
+        XCTAssertEqual(fetched, 1)
+    }
+
+    func testOfflineErrorsAreRecognized() {
+        XCTAssertTrue(URLError(.notConnectedToInternet).isOffline)
+        XCTAssertTrue(URLError(.timedOut).isOffline)
+        XCTAssertFalse(URLError(.cancelled).isOffline)
+        XCTAssertFalse(APIError.serverError(500, "x").isOffline)
+    }
+
     func testHealthSearchAndChatAreNeverSaved() {
         XCTAssertFalse(OfflineResponseCache.isCacheable(path: "/status"))
         XCTAssertFalse(OfflineResponseCache.isCacheable(path: "/search"))

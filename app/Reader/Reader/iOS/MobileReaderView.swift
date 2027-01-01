@@ -18,6 +18,10 @@ struct MobileReaderView: View {
         Group {
             if let detail = appState.selectedArticleDetail {
                 reader(detail)
+            } else if appState.selectedArticle != nil, appState.selectedArticleUnavailableOffline {
+                ContentUnavailableView("Not Saved for Offline",
+                                       systemImage: "wifi.slash",
+                                       description: Text("This article wasn't saved before you went offline. It will open when you're connected."))
             } else if appState.selectedArticle != nil {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

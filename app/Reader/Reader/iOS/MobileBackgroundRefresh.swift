@@ -33,8 +33,12 @@ enum MobileBackgroundRefresh {
             let server = try await client.getSettings()
             let hideDuplicates = AppSettings.default.adoptingServerFields(from: server).hideDuplicates
             _ = try await client.getFeeds()
-            _ = try await client.getArticles(hideDuplicates: hideDuplicates, limit: limit)
-            _ = try await client.getArticles(unreadOnly: true, hideDuplicates: hideDuplicates, limit: limit)
+            let all = try await client.getArticles(hideDuplicates: hideDuplicates, limit: limit)
+            let unread = try await client.getArticles(unreadOnly: true, hideDuplicates: hideDuplicates, limit: limit)
+            // The articles themselves, unread first, as far as the turn lasts.
+            var seen = Set<Int>()
+            let ids = (unread + all).map(\.id).filter { seen.insert($0).inserted }
+            await client.saveArticlesForOffline(ids: Array(ids.prefix(AppState.offlineSaveCount)))
         } catch {
             // Nothing to show anyone; the next turn tries again.
         }

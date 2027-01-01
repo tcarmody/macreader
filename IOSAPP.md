@@ -105,7 +105,11 @@ this, so iOS changes are built on a Mac.
   sign-out) and answers from it when the backend can't be reached. Replies
   are stored as sent and decoded the usual way. Health, search, the digest
   and chat are never saved. So a list or article opened once can be opened
-  again without a network; nothing is fetched ahead of time. Launching
+  again without a network. The first 60 articles of each list that loads
+  are also fetched ahead, one at a time, skipping any saved in the last
+  day (`saveArticlesForOffline`); background refresh does the same for
+  Unread and All. Not in Low Data Mode, and not for search results. An
+  article with no saved copy says so in the reader instead of an alert. Launching
   offline shows the saved copies under an "Offline" bar and checks every
   15 seconds until the backend answers. Changes made offline (read, save,
   Featured) fail and are not queued. The Mac client has no cache.

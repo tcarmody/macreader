@@ -59,7 +59,17 @@ extension AppState {
             // If we got fewer than page size, no more to load
             hasMoreArticles = newArticles.count >= Self.articlesPageSize
             currentArticleOffset = newArticles.count
+            saveListForOffline()
         } catch {
+            #if os(iOS)
+            if error.isOffline {
+                // No saved copy of this list: the list says so itself, and
+                // the previous filter's rows must not stand in for it.
+                articles = []
+                hasMoreArticles = false
+                return
+            }
+            #endif
             self.error = error.localizedDescription
         }
 
@@ -90,6 +100,10 @@ extension AppState {
                 hasMoreArticles = moreArticles.count >= Self.articlesPageSize
             }
         } catch {
+            #if os(iOS)
+            // Scrolling to the end offline is not worth an alert.
+            if error.isOffline { hasMoreArticles = false; return }
+            #endif
             self.error = error.localizedDescription
         }
     }
@@ -97,6 +111,7 @@ extension AppState {
     func loadArticleDetail(for article: Article) async {
         guard !showLibrary, selectedArticle?.id == article.id else { return }
         selectedArticleDetail = nil
+        selectedArticleUnavailableOffline = false
         do {
             let detail = try await apiClient.getArticle(id: article.id)
             guard !Task.isCancelled, !showLibrary, selectedArticle?.id == article.id else { return }
@@ -116,10 +131,36 @@ extension AppState {
             }
         } catch {
             if selectedArticle?.id == article.id && !error.isCancellation {
+                #if os(iOS)
+                if error.isOffline {
+                    // The reader says the article isn't saved; no alert.
+                    selectedArticleUnavailableOffline = true
+                    return
+                }
+                #endif
                 selectedArticle = nil
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    /// How many of a list's articles are saved for offline reading.
+    static let offlineSaveCount = 60
+
+    /// iOS: saves the first articles of the list on screen, so they open
+    /// without a network. Search results are skipped, and so is everything
+    /// in Low Data Mode. A new list replaces the run in progress.
+    func saveListForOffline() {
+        #if os(iOS)
+        offlineSaveTask?.cancel()
+        guard !isSearchActive, !NetworkMonitor.shared.isConstrained else { return }
+        let ids = articles.prefix(Self.offlineSaveCount).map(\.id)
+        guard !ids.isEmpty else { return }
+        let client = apiClient
+        offlineSaveTask = Task(priority: .utility) {
+            await client.saveArticlesForOffline(ids: ids)
+        }
+        #endif
     }
 
     func markRead(articleId: Int, isRead: Bool = true) async throws {
