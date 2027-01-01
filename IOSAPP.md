@@ -109,6 +109,13 @@ this, so iOS changes are built on a Mac.
   offline shows the saved copies under an "Offline" bar and checks every
   15 seconds until the backend answers. Changes made offline (read, save,
   Featured) fail and are not queued. The Mac client has no cache.
+- Background refresh (`iOS/MobileBackgroundRefresh.swift`): when iOS gives
+  the app a turn, it loads the feeds and the first page of All Articles
+  and Unread, which the offline cache saves. Scheduled each time the app
+  leaves the screen, no sooner than an hour later; iOS decides when. The
+  task identifier and the `fetch` background mode are in
+  `ReaderiOS/Info.plist`, which Xcode merges with the generated keys. It
+  does not ask the backend to refresh feeds, and sends no notifications.
 - The summary card, the summary prompt and the article body are shared by
   both readers (`iOS/MobileReaderParts.swift`).
 - **Search is global,** as on the Mac, and debounced in the list view. Pull

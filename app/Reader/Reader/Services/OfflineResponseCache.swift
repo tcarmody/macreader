@@ -8,7 +8,7 @@ import CryptoKit
 /// when read back, so a saved copy can't drift from the models. The files
 /// live in Caches: the system may clear them, and nothing here is the only
 /// copy of anything.
-struct OfflineResponseCache: Sendable {
+nonisolated struct OfflineResponseCache: Sendable {
     /// Replies older than this are dropped by `prune()`.
     static let maxAge: TimeInterval = 14 * 24 * 60 * 60
 

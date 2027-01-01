@@ -10,6 +10,7 @@ import DPUI
 /// IOSAPP.md records what the iOS app does and leaves to the Mac.
 public struct ReaderMobileApp: App {
     @StateObject private var appState = AppState()
+    @Environment(\.scenePhase) private var scenePhase
 
     public init() {
         // EB Garamond and Courier Prime ship inside DPUI, not iOS.
@@ -20,6 +21,12 @@ public struct ReaderMobileApp: App {
         WindowGroup {
             MobileRootView()
                 .environmentObject(appState)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { MobileBackgroundRefresh.schedule() }
+        }
+        .backgroundTask(.appRefresh(MobileBackgroundRefresh.taskIdentifier)) {
+            await MobileBackgroundRefresh.run()
         }
     }
 }
