@@ -100,6 +100,15 @@ this, so iOS changes are built on a Mac.
   the type filter and sort menu, are not. The shell swaps the list and
   reader columns on `showLibrary`, and sets the new filter before
   `deselectLibrary()`, which otherwise falls back to All Articles.
+- Offline reading: the API client saves the last good reply to each GET
+  (`Services/OfflineResponseCache.swift`, in Caches, 14 days, cleared at
+  sign-out) and answers from it when the backend can't be reached. Replies
+  are stored as sent and decoded the usual way. Health, search, the digest
+  and chat are never saved. So a list or article opened once can be opened
+  again without a network; nothing is fetched ahead of time. Launching
+  offline shows the saved copies under an "Offline" bar and checks every
+  15 seconds until the backend answers. Changes made offline (read, save,
+  Featured) fail and are not queued. The Mac client has no cache.
 - The summary card, the summary prompt and the article body are shared by
   both readers (`iOS/MobileReaderParts.swift`).
 - **Search is global,** as on the Mac, and debounced in the list view. Pull

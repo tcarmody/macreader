@@ -80,15 +80,29 @@ struct MobileArticleListView: View {
                 ProgressView()
                     .accessibilityLabel("Searching")
             } else if appState.groupedArticles.isEmpty {
-                if appState.isLoading || !appState.serverRunning {
+                if appState.isLoading || (!appState.serverRunning && !appState.isShowingSavedCopies) {
                     ProgressView()
                 } else if isSearching {
                     ContentUnavailableView.search(text: appState.searchQuery)
+                } else if appState.isShowingSavedCopies {
+                    ContentUnavailableView("Not Saved for Offline",
+                                           systemImage: "wifi.slash",
+                                           description: Text("Reader can't reach the backend, and this list wasn't loaded before."))
                 } else {
                     ContentUnavailableView("No Articles",
                                            systemImage: "tray",
                                            description: Text("Nothing in \(appState.currentFilterName) yet."))
                 }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if appState.isShowingSavedCopies && !appState.groupedArticles.isEmpty {
+                Label("Offline. Showing saved articles.", systemImage: "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Spacing.xsmall)
+                    .background(.bar)
             }
         }
         .refreshable {

@@ -8,7 +8,19 @@ extension AppState {
     /// state, etc. are visible to every user.)
     func startServer() async {
         serverError = nil
-        guard await connect() else { return }
+        guard await connect() else {
+            #if os(iOS)
+            // Without a network the app shows what it saved last time, and
+            // keeps checking so it can catch up when the backend answers.
+            await refresh()
+            if !articles.isEmpty { error = nil }
+            waitForBackend()
+            #endif
+            return
+        }
+        #if os(iOS)
+        Task.detached(priority: .utility) { OfflineResponseCache.shared.prune() }
+        #endif
         await loadInitialData()
     }
 
@@ -41,6 +53,30 @@ extension AppState {
         backgroundRefreshService.configure(with: self)
         #endif
     }
+
+    #if os(iOS)
+    /// Checks every 15 seconds until the backend answers, then loads fresh
+    /// data and hands over to the regular health checks.
+    private func waitForBackend() {
+        healthCheckTask?.cancel()
+        healthCheckTask = Task {
+            while !Task.isCancelled && !serverRunning {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard !Task.isCancelled else { return }
+                await checkServerHealth()
+            }
+            guard !Task.isCancelled, serverRunning else { return }
+            await loadInitialData()
+            startHealthChecks()
+        }
+    }
+
+    /// The last health check failed: what is on screen is a saved copy.
+    var isShowingSavedCopies: Bool {
+        if case .unhealthy = serverStatus { return true }
+        return false
+    }
+    #endif
 
     func stopServer() {
         healthCheckTask?.cancel()
