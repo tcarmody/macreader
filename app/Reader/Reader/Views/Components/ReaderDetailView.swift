@@ -176,6 +176,9 @@ struct ReaderDetailView: View {
                 OutlinedArticle(html: item.renderedContent,
                                 scrollTo: { id in scrollState.scrollProxy?.scrollTo(id, anchor: .top) },
                                 textColor: theme.textColor, secondaryColor: theme.secondaryTextColor,
+                                // Nothing covers the top of the Mac reader, so a heading
+                                // counts as reached only when it is close to the top.
+                                topAllowance: 48,
                                 reading: $reading) { html, onHeadingTops in
                 HTMLContentView(html: html, dynamicHeight: $contentHeight,
                     fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
