@@ -1,5 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Reader's two faces, served from the app itself: Libre Franklin for
+// headlines, Newsreader for article text (see index.css, "Typefaces").
+import '@fontsource-variable/libre-franklin/wght.css'
+import '@fontsource-variable/newsreader/opsz.css'
+import '@fontsource-variable/newsreader/opsz-italic.css'
 import './index.css'
 import App from './App'
 

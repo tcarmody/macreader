@@ -34,7 +34,7 @@ function DigestArticleRow({ article }: { article: DigestArticle }) {
               href={article.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-sm hover:underline leading-tight"
+              className="headline font-bold text-sm hover:underline leading-tight"
             >
               {article.title}
             </a>
@@ -296,7 +296,7 @@ export function DigestView() {
           <div className="max-w-2xl mx-auto px-6 py-6">
             {/* Title + intro */}
             <div className="mb-6">
-              <h1 className="text-xl font-semibold mb-2">{digest.title}</h1>
+              <h1 className="headline text-xl font-extrabold mb-2">{digest.title}</h1>
               <p className="text-sm text-muted-foreground leading-relaxed">{digest.intro}</p>
             </div>
 

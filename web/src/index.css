@@ -607,9 +607,35 @@
   @apply bg-muted-foreground/50;
 }
 
+/* Typefaces. Headlines are Libre Franklin, extra bold; article text is
+   Newsreader. Labels, summaries and controls stay in the system font. */
+.headline {
+  @apply font-headline;
+  letter-spacing: -0.01em;
+}
+
+h1.headline {
+  letter-spacing: -0.02em;
+}
+
 /* Article content styling */
 .article-content {
-  @apply prose prose-slate dark:prose-invert max-w-none;
+  @apply prose prose-slate dark:prose-invert max-w-none font-reading;
+  font-size: 1.1875rem;
+  line-height: 1.6;
+}
+
+.article-content h1,
+.article-content h2,
+.article-content h3,
+.article-content h4 {
+  @apply font-headline font-extrabold;
+  letter-spacing: -0.02em;
+}
+
+.article-content pre,
+.article-content code {
+  font-size: 0.8em;
 }
 
 .article-content img {
