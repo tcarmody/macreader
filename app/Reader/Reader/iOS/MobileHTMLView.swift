@@ -13,6 +13,9 @@ struct MobileHTMLView: UIViewRepresentable {
     var fontSize: CGFloat = 17
     var lineHeight: CGFloat = 1.5
     var fontFamily: String = "-apple-system, sans-serif"
+    /// The type theme whose headline face headings inside the article take.
+    /// Nil under Advanced typefaces.
+    var headlineTheme: TypeTheme? = nil
     var theme: ArticleTheme = .auto
     var accessibilityContrast: Bool = false
     var reduceTransparency: Bool = false
@@ -58,7 +61,7 @@ struct MobileHTMLView: UIViewRepresentable {
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
-                \(ReaderHTML.styles(fontFamily: fontFamily, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
+                \(ReaderHTML.styles(fontFamily: fontFamily, headlineTheme: headlineTheme, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
                 /* The reader's own surface shows through, so the article has no
                    tinted block or edge of its own. */
                 html, body { background: transparent; }

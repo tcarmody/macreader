@@ -15,7 +15,8 @@ struct MobileLibraryListView: View {
     var body: some View {
         List(selection: $selectedItemID) {
             ForEach(appState.visibleLibraryItems) { item in
-                MobileLibraryRow(item: item, density: appState.settings.listDensity)
+                MobileLibraryRow(item: item, density: appState.settings.listDensity,
+                                 headlineTheme: appState.settings.headlineTheme)
                     .tag(item.id)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -103,6 +104,8 @@ struct MobileLibraryListView: View {
 struct MobileLibraryRow: View {
     let item: LibraryItem
     let density: ListDensity
+    /// Nil under Advanced typefaces: the system headline.
+    var headlineTheme: TypeTheme? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
@@ -126,8 +129,7 @@ struct MobileLibraryRow: View {
             .foregroundStyle(.secondary)
 
             Text(item.displayName)
-                .font(.headline)
-                .fontWeight(item.isRead ? .regular : .semibold)
+                .modifier(MobileRowHeadlineFont(theme: headlineTheme, isRead: item.isRead))
                 .foregroundStyle(item.isRead ? .secondary : .primary)
                 .lineLimit(3)
 
@@ -179,7 +181,7 @@ struct MobileLibraryReaderView: View {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     Text(item.title)
-                        .font(.title2.bold())
+                        .modifier(MobileTitleFont(theme: appState.settings.headlineTheme))
                         .foregroundStyle(theme.palette.textColor)
                         .accessibilityAddTraits(.isHeader)
                     Text([item.source, item.readTime].compactMap { $0 }.joined(separator: " · "))
@@ -187,8 +189,10 @@ struct MobileLibraryReaderView: View {
                         .foregroundStyle(theme.palette.secondaryTextColor)
                 }
                 if item.summaryFull != nil || item.summaryShort != nil || !item.keyPoints.isEmpty {
-                    MobileSummaryCard(text: item.summaryFull ?? item.summaryShort,
+                    MobileSummaryCard(short: item.summaryShort,
+                                      text: item.summaryFull ?? item.summaryShort,
                                       keyPoints: item.keyPoints,
+                                      readTime: item.readTime,
                                       theme: theme)
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,

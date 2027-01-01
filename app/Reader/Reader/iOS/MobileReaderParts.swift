@@ -19,9 +19,10 @@ struct MobileArticleBody: View {
     var body: some View {
         MobileHTMLView(html: html,
                        height: $height,
-                       fontSize: appState.settings.articleFontSize.bodyFontSize,
+                       fontSize: appState.settings.articleFontSize.bodyFontSize * appState.settings.articleTextScale,
                        lineHeight: appState.settings.articleLineSpacing.multiplier,
-                       fontFamily: appState.settings.contentTypeface.cssFontFamily,
+                       fontFamily: appState.settings.articleTextCSSFontFamily,
+                       headlineTheme: appState.settings.headlineTheme,
                        theme: appState.settings.articleTheme,
                        accessibilityContrast: contrast == .increased,
                        reduceTransparency: reduceTransparency,
@@ -38,42 +39,95 @@ struct MobileArticleBody: View {
     }
 }
 
-/// The summary and key points, on the theme's quieter surface.
+/// "At a glance": the one-line summary and the first key points, on the
+/// theme's quieter surface with an accent rule. Full Summary opens the rest
+/// in place.
 struct MobileSummaryCard: View {
+    /// The one-line summary, if there is one.
+    var short: String? = nil
+    /// The full summary.
     let text: String?
     let keyPoints: [String]
+    var readTime: String? = nil
     let theme: ArticleTheme
+
+    @State private var showsAll = false
+
+    /// How many key points show before Full Summary is opened.
+    private static let glanceCount = 3
+
+    private var opening: String? {
+        if let short, !short.isEmpty { return short }
+        return text
+    }
+
+    /// True when Full Summary has more to show than the glance does.
+    private var hasMore: Bool {
+        let fullDiffers = text.map { !$0.isEmpty && $0 != opening } ?? false
+        return fullDiffers || keyPoints.count > Self.glanceCount
+    }
+
+    private var shownPoints: [String] {
+        showsAll ? keyPoints : Array(keyPoints.prefix(Self.glanceCount))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             HStack(spacing: Spacing.small) {
-                Text("Summary")
-                    .font(.headline)
+                Text("AT A GLANCE")
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.8)
+                    .accessibilityLabel("At a glance")
                     .accessibilityAddTraits(.isHeader)
                 Text("Generated")
                     .font(.caption)
                     .foregroundStyle(theme.palette.secondaryTextColor)
+                Spacer(minLength: Spacing.small)
+                if let readTime {
+                    Text(readTime)
+                        .font(.caption)
+                        .foregroundStyle(theme.palette.secondaryTextColor)
+                }
             }
-            if let text {
-                Text(text)
-                    .font(.body)
+            if let line = showsAll ? (text ?? opening) : opening, !line.isEmpty {
+                Text(line.smartQuotes)
+                    .font(showsAll ? .body : .body.weight(.medium))
+                    .lineSpacing(3)
             }
-            if !keyPoints.isEmpty {
+            if !shownPoints.isEmpty {
                 VStack(alignment: .leading, spacing: Spacing.small) {
-                    ForEach(keyPoints, id: \.self) { point in
+                    ForEach(shownPoints, id: \.self) { point in
                         HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                            Text("•").accessibilityHidden(true)
-                            Text(point)
+                            Text("\u{2022}")
+                                .foregroundStyle(theme.palette.secondaryTextColor)
+                                .accessibilityHidden(true)
+                            Text(point.smartQuotes)
+                                .lineSpacing(2)
                         }
                     }
                 }
                 .font(.callout)
+            }
+            if hasMore {
+                Button(showsAll ? "Show Less" : "Full Summary") {
+                    withAnimation { showsAll.toggle() }
+                }
+                .font(.callout)
+                .tint(theme.palette.accentColor)
             }
         }
         .foregroundStyle(theme.palette.textColor)
         .padding(Spacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.palette.chromeBackground, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(alignment: .leading) {
+            // An accent rule down the leading edge; the heading says what
+            // the panel is, so the color carries no meaning of its own.
+            UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12)
+                .fill(theme.palette.accentColor)
+                .frame(width: 3)
+                .accessibilityHidden(true)
+        }
     }
 }
 

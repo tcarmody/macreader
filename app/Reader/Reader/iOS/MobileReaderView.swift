@@ -38,8 +38,10 @@ struct MobileReaderView: View {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 header(detail)
                 if hasSummary(detail) {
-                    MobileSummaryCard(text: detail.summaryFull ?? detail.summaryShort,
+                    MobileSummaryCard(short: detail.summaryShort,
+                                      text: detail.summaryFull ?? detail.summaryShort,
                                       keyPoints: detail.keyPoints ?? [],
+                                      readTime: detail.estimatedReadTime,
                                       theme: theme)
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,
@@ -47,7 +49,9 @@ struct MobileReaderView: View {
                                         theme: theme) { summarize(detail.id) }
                 }
                 if let content = detail.content, !content.isEmpty {
-                    MobileArticleBody(itemID: "feed-\(detail.id)", html: content)
+                    // The title is already above, so the article's own copy goes.
+                    MobileArticleBody(itemID: "feed-\(detail.id)",
+                                      html: ReaderHTML.removingRepeatedTitle(from: content, title: detail.displayTitle))
                 } else {
                     Text("This article has no text yet. Open it in Safari to read it at the source.")
                         .font(.callout)
@@ -136,7 +140,7 @@ struct MobileReaderView: View {
     private func header(_ detail: ArticleDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             Text(detail.displayTitle)
-                .font(.title2.bold())
+                .modifier(MobileTitleFont(theme: appState.settings.headlineTheme))
                 .foregroundStyle(theme.palette.textColor)
                 .accessibilityAddTraits(.isHeader)
             Text(byline(detail))
