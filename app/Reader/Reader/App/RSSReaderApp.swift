@@ -22,7 +22,10 @@ public struct RSSReaderApp: App {
     }
 
     public var body: some Scene {
-        WindowGroup {
+        // The id names the saved window frame ("main-AppWindow-1"). Without
+        // one, AppKit's autosave name is the content view's type name, which
+        // changes with every build, so each update forgot the window's size.
+        WindowGroup(id: "main") {
             MainView()
                 .trackFocusedFontPane()
                 .environmentObject(appState)
