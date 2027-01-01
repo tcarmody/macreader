@@ -7,6 +7,14 @@ import DPUI
 struct MobileArticleListView: View {
     @EnvironmentObject private var appState: AppState
     @Binding var selectedArticleID: Article.ID?
+    @Environment(\.openURL) private var openURL
+    @State private var confirmMarkAllRead = false
+
+    /// The unread articles this list has loaded. Mark All as Read covers
+    /// these, not articles further down that haven't been fetched.
+    private var unreadIDs: [Int] {
+        appState.groupedArticles.flatMap(\.articles).filter { !$0.isRead }.map(\.id)
+    }
 
     var body: some View {
         List(selection: $selectedArticleID) {
@@ -18,6 +26,28 @@ struct MobileArticleListView: View {
                                          density: appState.settings.listDensity)
                             .tag(article.id)
                             .onAppear { loadMoreIfLast(article) }
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                MobileReadButton(article: article)
+                                    .tint(.accentColor)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                MobileSaveButton(article: article)
+                                    .tint(.orange)
+                            }
+                            .contextMenu {
+                                MobileReadButton(article: article)
+                                MobileSaveButton(article: article)
+                                Divider()
+                                ShareLink(item: article.originalUrl,
+                                          subject: Text(article.displayTitle)) {
+                                    Label("Share…", systemImage: "square.and.arrow.up")
+                                }
+                                Button {
+                                    openURL(article.originalUrl)
+                                } label: {
+                                    Label("Open in Safari", systemImage: "safari")
+                                }
+                            }
                     }
                 }
             }
@@ -47,6 +77,31 @@ struct MobileArticleListView: View {
         }
         .refreshable {
             await appState.reloadArticles()
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        confirmMarkAllRead = true
+                    } label: {
+                        Label("Mark All as Read", systemImage: "checkmark.circle")
+                    }
+                    .disabled(unreadIDs.isEmpty)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        .confirmationDialog("Mark All as Read",
+                            isPresented: $confirmMarkAllRead,
+                            titleVisibility: .visible) {
+            Button("Mark \(unreadIDs.count) as Read") {
+                let ids = unreadIDs
+                appState.performAction { try await appState.bulkMarkRead(articleIds: ids) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This marks the unread articles loaded in \(appState.currentFilterName) as read.")
         }
     }
 

@@ -10,6 +10,8 @@ struct MobileReaderView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var systemScheme
     @State private var articleHeight: CGFloat = 200
+    /// The article a summary is being generated for, if any.
+    @State private var summarizingID: Int?
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
 
@@ -37,8 +39,10 @@ struct MobileReaderView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 header(detail)
-                if detail.summaryFull != nil || detail.summaryShort != nil || !(detail.keyPoints ?? []).isEmpty {
+                if hasSummary(detail) {
                     summary(detail)
+                } else {
+                    summaryPrompt(detail)
                 }
                 if let content = detail.content, !content.isEmpty {
                     MobileHTMLView(html: content,
@@ -62,14 +66,81 @@ struct MobileReaderView: View {
         }
         .id(detail.id)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
-                    openURL(detail.originalUrl)
+                    appState.performAction { try await appState.toggleBookmark(articleId: detail.id) }
                 } label: {
-                    Label("Open in Safari", systemImage: "safari")
+                    Label(detail.isBookmarked ? "Remove from Saved" : "Save",
+                          systemImage: detail.isBookmarked ? "bookmark.fill" : "bookmark")
+                }
+                ShareLink(item: detail.originalUrl, subject: Text(detail.displayTitle)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                Menu {
+                    Button {
+                        appState.performAction {
+                            try await appState.markRead(articleId: detail.id, isRead: !detail.isRead)
+                        }
+                    } label: {
+                        Label(detail.isRead ? "Mark as Unread" : "Mark as Read",
+                              systemImage: detail.isRead ? "circle.fill" : "circle")
+                    }
+                    Button {
+                        summarize(detail.id)
+                    } label: {
+                        Label(hasSummary(detail) ? "Summarize Again" : "Generate Summary",
+                              systemImage: "text.alignleft")
+                    }
+                    .disabled(summarizingID != nil)
+                    Divider()
+                    Button {
+                        openURL(detail.originalUrl)
+                    } label: {
+                        Label("Open in Safari", systemImage: "safari")
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
                 }
             }
         }
+    }
+
+    private func hasSummary(_ detail: ArticleDetail) -> Bool {
+        detail.summaryFull != nil || detail.summaryShort != nil || !(detail.keyPoints ?? []).isEmpty
+    }
+
+    private func summarize(_ id: Int) {
+        guard summarizingID == nil else { return }
+        summarizingID = id
+        Task {
+            defer { summarizingID = nil }
+            do {
+                try await appState.summarizeArticle(articleId: id)
+            } catch {
+                if !error.isCancellation {
+                    appState.error = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// Shown in the summary's place when an article has none yet.
+    private func summaryPrompt(_ detail: ArticleDetail) -> some View {
+        HStack(spacing: Spacing.medium) {
+            if summarizingID == detail.id {
+                ProgressView()
+                Text("Generating summary…")
+            } else {
+                Button("Generate Summary") { summarize(detail.id) }
+                    .disabled(summarizingID != nil)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        .foregroundStyle(theme.palette.textColor)
+        .padding(Spacing.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.palette.chromeBackground, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func header(_ detail: ArticleDetail) -> some View {

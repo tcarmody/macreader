@@ -51,6 +51,14 @@ struct MobileShellView: View {
             appState.selectedArticle = article
             Task { await appState.loadArticleDetail(for: article) }
         }
+        .alert("Something Went Wrong", isPresented: Binding(
+            get: { appState.error != nil },
+            set: { if !$0 { appState.error = nil } }
+        )) {
+            Button("OK") { appState.error = nil }
+        } message: {
+            Text(appState.error ?? "")
+        }
         .sheet(isPresented: $showSettings) {
             MobileSettingsView(onSignOut: {
                 showSettings = false
@@ -60,8 +68,8 @@ struct MobileShellView: View {
     }
 }
 
-/// Step 3 holds only what sign-in needs; appearance settings come with the
-/// reading actions.
+/// Reading settings and sign-out. Appearance choices are kept on this device;
+/// "mark as read on open" is the backend's setting, shared with the Mac.
 struct MobileSettingsView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.dismiss) private var dismiss
@@ -70,6 +78,33 @@ struct MobileSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Reading") {
+                    Picker("Theme", selection: local(\.articleTheme)) {
+                        ForEach(ArticleTheme.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Typeface", selection: local(\.contentTypeface)) {
+                        ForEach(ContentTypeface.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Text size", selection: local(\.articleFontSize)) {
+                        ForEach(ArticleFontSize.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Line spacing", selection: local(\.articleLineSpacing)) {
+                        ForEach(ArticleLineSpacing.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                Section("Article List") {
+                    Picker("Density", selection: local(\.listDensity)) {
+                        ForEach(ListDensity.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Toggle("Mark as read on open", isOn: Binding(
+                        get: { appState.settings.markReadOnOpen },
+                        set: { isOn in
+                            var updated = appState.settings
+                            updated.markReadOnOpen = isOn
+                            appState.performAction { try await appState.updateSettings(updated) }
+                        }
+                    ))
+                }
                 Section("Backend") {
                     LabeledContent("Status", value: appState.serverStatus.statusText)
                     Button("Sign Out", role: .destructive, action: onSignOut)
@@ -83,6 +118,17 @@ struct MobileSettingsView: View {
                 }
             }
         }
+    }
+
+    /// A setting kept on this device: changed in place and saved at once.
+    private func local<Value>(_ keyPath: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(
+            get: { appState.settings[keyPath: keyPath] },
+            set: { newValue in
+                appState.settings[keyPath: keyPath] = newValue
+                appState.saveLocalSettings()
+            }
+        )
     }
 }
 #endif

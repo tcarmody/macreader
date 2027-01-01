@@ -72,13 +72,23 @@ this, so iOS changes are built on a Mac.
 
 ## Known state
 
-- Read-only so far: browse, read, pull to refresh. Mark read, save, Feature,
-  search, Summarize, Ask and the Library come in later steps. Opening an
-  article still marks it read when that setting is on, since `AppState` does
-  that for both apps.
+- Reading actions are in: mark read or unread and save (swipe, context menu,
+  reader toolbar), Mark All as Read, share, Generate Summary, and the
+  reading settings. Feature, search, Ask and the Library come in later
+  steps.
+- **Mark All as Read covers the unread articles the list has loaded,** and
+  says how many. It does not reach articles further down that were never
+  fetched.
+- **Appearance settings are kept per device** (`saveLocalSettings`), as on
+  the Mac. "Mark as read on open" is the backend's setting, so changing it
+  on iOS changes it for the Mac too.
+- Sharing uses SwiftUI's `ShareLink` in the views. The shared `AppState`
+  share and copy functions stay Mac-only.
+- Action failures show in one alert on the shell, fed by `AppState.error`
+  through `performAction` (`iOS/MobileArticleActions.swift`).
 - The backend address is not editable; the app uses the hosted backend that
   `APIClient` defaults to.
-- In shared `AppState`, copy, share, Open in Composer, file import, background
+- In shared `AppState`, copy, Open in Composer, file import, background
   refresh and the badge are fenced off on iOS and do nothing yet.
 - The app icon is the Mac icon's 1024 px image, which has transparency. The
   App Store wants an opaque icon.
