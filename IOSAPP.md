@@ -72,6 +72,16 @@ this, so iOS changes are built on a Mac.
 
 ## Known state
 
+- **Titles are decoded without the HTML importer on iOS.** `htmlDecoded`
+  used `NSAttributedString`'s importer, which on iOS runs WebKit on a nested
+  run loop. Called from a list row, that re-entered SwiftUI mid-update and
+  aborted the app on any title with an entity. iOS uses
+  `decodingHTMLEntities()`; the Mac keeps the importer.
+- **The reader's top edge is a hard scroll edge**
+  (`scrollEdgeEffectStyle(.hard, for: .top)`). A visible toolbar background
+  has no effect on iOS 26, and the soft edge left the headline legible
+  behind the buttons.
+
 - **The Simulator build is signed ad hoc, not unsigned.** Unsigned, the app
   has no application identifier and every Keychain call fails with -34018,
   so sign-in could not save the key. Found on the first real sign-in.

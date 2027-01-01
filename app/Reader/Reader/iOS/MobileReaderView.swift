@@ -35,9 +35,6 @@ struct MobileReaderView: View {
         // palette's appearance is set for this view's content only.
         .environment(\.colorScheme, theme.palette.colorScheme ?? systemScheme)
         .navigationBarTitleDisplayMode(.inline)
-        // The headline scrolls under the bar; without a bar background it
-        // stays legible behind the buttons.
-        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
     }
 
     private func reader(_ detail: ArticleDetail) -> some View {
@@ -79,6 +76,10 @@ struct MobileReaderView: View {
             .frame(maxWidth: .infinity)
         }
         .id(detail.id)
+        // The headline scrolls under the bar. The default soft edge leaves it
+        // legible behind the buttons; a hard edge gives the bar its own
+        // surface. (A visible toolbar background has no effect on iOS 26.)
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
@@ -168,6 +169,8 @@ struct MobileReaderView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(byline(detail))
                 .font(.subheadline)
+                // A long author list would push the article down the page.
+                .lineLimit(2)
                 .foregroundStyle(theme.palette.secondaryTextColor)
             if detail.isFeatured {
                 Label(detail.featuredNote ?? "Featured", systemImage: "star.fill")
