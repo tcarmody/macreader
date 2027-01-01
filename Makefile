@@ -74,10 +74,13 @@ IOS_APP := $(IOS_DERIVED)/Build/Products/Debug-iphonesimulator/Reader.app
 ios-project:
 	cd app/Reader/ReaderiOS && xcodegen generate --quiet
 
+# Signed ad hoc ("Sign to Run Locally"), which needs no Apple account. An
+# unsigned build has no application identifier, so iOS refuses it the Keychain
+# (error -34018) and sign-in can't save the API key.
 ios: ios-project
 	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcodebuild -project app/Reader/ReaderiOS/ReaderiOS.xcodeproj \
 		-scheme ReaderiOS -configuration Debug -destination 'generic/platform=iOS Simulator' \
-		-derivedDataPath $(IOS_DERIVED) CODE_SIGNING_ALLOWED=NO build
+		-derivedDataPath $(IOS_DERIVED) CODE_SIGN_IDENTITY=- build
 
 ios-run: ios
 	-DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl boot "$(IOS_SIMULATOR)"

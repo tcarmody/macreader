@@ -72,6 +72,10 @@ this, so iOS changes are built on a Mac.
 
 ## Known state
 
+- **The Simulator build is signed ad hoc, not unsigned.** Unsigned, the app
+  has no application identifier and every Keychain call fails with -34018,
+  so sign-in could not save the key. Found on the first real sign-in.
+
 - Reading actions are in: mark read or unread and save (swipe, context menu,
   reader toolbar), Mark All as Read, share, Generate Summary, and the
   reading settings. Feature, search, Ask and the Library come in later
