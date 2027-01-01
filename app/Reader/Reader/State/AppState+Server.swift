@@ -8,6 +8,9 @@ extension AppState {
     /// state, etc. are visible to every user.)
     func startServer() async {
         serverError = nil
+        #if os(iOS)
+        loadOfflineChanges()
+        #endif
         guard await connect() else {
             #if os(iOS)
             // Without a network the app shows what it saved last time, and
@@ -114,6 +117,11 @@ extension AppState {
                 serverStatus = .healthy(summarizationEnabled: status.summarizationEnabled)
                 serverRunning = true
                 serverError = nil
+                #if os(iOS)
+                if !pendingOfflineChanges.isEmpty {
+                    Task { await self.syncOfflineChanges() }
+                }
+                #endif
             } else {
                 serverStatus = .unhealthy(error: "Server reported unhealthy status")
             }

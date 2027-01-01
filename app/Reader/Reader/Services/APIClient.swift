@@ -165,15 +165,49 @@ final class APIClient {
         )
     }
 
-    func markRead(articleId: Int, isRead: Bool = true) async throws {
+    func markRead(articleId: Int, isRead: Bool = true, retry: Bool = true) async throws {
         var queryItems: [URLQueryItem] = []
         queryItems.append(URLQueryItem(name: "is_read", value: String(isRead)))
 
         let _: EmptyResponse = try await post(
             path: "/articles/\(articleId)/read",
             queryItems: queryItems,
-            retry: true  // sets a state, so safe to repeat
+            retry: retry  // sets a state, so safe to repeat
         )
+    }
+
+    /// Sends read and saved states that were set offline, and returns the
+    /// ones still waiting. Stops at the first sign there is still no
+    /// network. A change the backend turns down for good (the article is
+    /// gone) is dropped; any other failure keeps it for the next try.
+    func sendOfflineChanges(_ changes: [Int: OfflineChange]) async -> [Int: OfflineChange] {
+        var remaining = changes
+        for id in changes.keys.sorted() {
+            guard var change = remaining[id] else { continue }
+            do {
+                if let isRead = change.isRead {
+                    try await markRead(articleId: id, isRead: isRead, retry: false)
+                    change.isRead = nil
+                    remaining[id] = change.isEmpty ? nil : change
+                }
+                if let wanted = change.isBookmarked {
+                    // The backend only toggles, so a second toggle puts it
+                    // right when the state had changed somewhere else.
+                    let result = try await toggleBookmark(articleId: id)
+                    if result.isBookmarked != wanted {
+                        _ = try await toggleBookmark(articleId: id)
+                    }
+                    change.isBookmarked = nil
+                    remaining[id] = change.isEmpty ? nil : change
+                }
+            } catch {
+                if error.isOffline || error.isCancellation { return remaining }
+                if case APIError.serverError(let code, _) = error, code == 404 || code == 422 {
+                    remaining[id] = nil
+                }
+            }
+        }
+        return remaining
     }
 
     func toggleBookmark(articleId: Int) async throws -> BookmarkResponse {

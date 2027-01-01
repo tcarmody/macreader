@@ -104,7 +104,7 @@ struct MobileArticleListView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if appState.isShowingSavedCopies && !appState.groupedArticles.isEmpty {
-                Label("Offline. Showing saved articles.", systemImage: "wifi.slash")
+                Label(offlineNotice, systemImage: "wifi.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -174,6 +174,15 @@ struct MobileArticleListView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This marks the unread articles loaded in \(appState.currentFilterName) as read.")
+        }
+    }
+
+    private var offlineNotice: String {
+        let waiting = appState.pendingOfflineChanges.count
+        switch waiting {
+        case 0: return "Offline. Showing saved articles."
+        case 1: return "Offline. 1 change will sync when you're connected."
+        default: return "Offline. \(waiting) changes will sync when you're connected."
         }
     }
 
