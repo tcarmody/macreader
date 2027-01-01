@@ -97,7 +97,7 @@ struct ReaderItem: Identifiable {
     /// reader as HTML, while preserving literal text and paragraph breaks.
     var renderedContent: String {
         let text = content ?? ""
-        guard !isHTML else { return text }
+        guard !isHTML else { return ReaderHTML.removingRepeatedTitle(from: text, title: title) }
         let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { removeRepeatedTitle } from '@/lib/article-content'
 import {
   BookMarked,
   ExternalLink,
@@ -831,7 +832,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
             {hasContent ? (
               <div
                 className="article-content prose prose-slate dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: article.content || '' }}
+                dangerouslySetInnerHTML={{ __html: removeRepeatedTitle(article.content || '', article.title) }}
                 onClick={(e) => {
                   const target = e.target as HTMLElement
                   const anchor = target.closest('a')

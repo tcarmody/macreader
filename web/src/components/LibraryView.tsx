@@ -19,6 +19,7 @@ import {
   Quote,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { removeRepeatedTitle } from '@/lib/article-content'
 import { formatDate, getDomain } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -606,7 +607,7 @@ export function LibraryItemDetail() {
           {item.content ? (
             <div
               className="article-content prose prose-slate dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: item.content }}
+              dangerouslySetInnerHTML={{ __html: removeRepeatedTitle(item.content, item.title) }}
             />
           ) : (
             <div className="text-center py-12 text-muted-foreground">

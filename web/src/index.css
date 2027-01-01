@@ -687,7 +687,8 @@
 .article-content h3,
 .article-content h4 {
   font-family: var(--font-headline);
-  font-weight: var(--headline-weight);
+  /* Headings inside the text sit below the real headline. */
+  font-weight: min(var(--headline-weight), 700);
   letter-spacing: var(--headline-tracking);
 }
 

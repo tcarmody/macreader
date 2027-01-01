@@ -65,7 +65,7 @@ enum ReaderHTML {
         h1, h2, h3, h4, h5, h6 {
             margin-top: 24px;
             margin-bottom: 12px;
-            font-weight: \(headlineTheme?.headlineCSSWeight ?? 600);
+            font-weight: \(min(headlineTheme?.headlineCSSWeight ?? 600, 700));
             \(headlineTheme.map { "font-family: \($0.headlineCSSFontFamily);" } ?? "")
         }
         h1 { font-size: 1.5em; }
@@ -99,5 +99,45 @@ enum ReaderHTML {
             margin: 24px 0;
         }
         """
+    }
+}
+
+extension ReaderHTML {
+    /// Article HTML without its own copy of the headline.
+    ///
+    /// Publishers often open the article body with the title as an `<h1>` or
+    /// `<h2>`. The reader already shows the title above the text, so the first
+    /// such heading near the top that says the same thing is dropped.
+    static func removingRepeatedTitle(from html: String, title: String) -> String {
+        let wanted = comparable(title)
+        guard wanted.count >= 4,
+              let pattern = try? NSRegularExpression(
+                pattern: #"<h([12])\b[^>]*>(.*?)</h\1\s*>"#,
+                options: [.caseInsensitive, .dotMatchesLineSeparators])
+        else { return html }
+        let text = html as NSString
+        let top = NSRange(location: 0, length: min(text.length, 6000))
+        for match in pattern.matches(in: html, range: top) {
+            let heading = comparable(text.substring(with: match.range(at: 2)))
+            guard sameHeadline(heading, wanted) else { continue }
+            return text.replacingCharacters(in: match.range, with: "")
+        }
+        return html
+    }
+
+    /// Two headlines match when they are equal, or when one opens with the
+    /// other (a feed title with " | Site Name" after it, say).
+    private static func sameHeadline(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        return short.count >= 20 && long.hasPrefix(short)
+    }
+
+    /// Letters and digits only, lowercased, with tags and entities removed, so
+    /// that quote style, spacing and punctuation don't stop a match.
+    private static func comparable(_ text: String) -> String {
+        var plain = text.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        plain = plain.replacingOccurrences(of: "&[#a-zA-Z0-9]+;", with: " ", options: .regularExpression)
+        return String(plain.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 }
