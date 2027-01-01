@@ -89,3 +89,6 @@ feeds_export.opml
 
 # Claude Code per-machine settings (permissions allowlist, etc.)
 .claude/settings.local.json
+
+# Reader for iOS: the Xcode project is generated from project.yml (make ios)
+app/Reader/ReaderiOS/*.xcodeproj/
