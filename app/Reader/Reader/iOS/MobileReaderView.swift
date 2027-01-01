@@ -49,7 +49,7 @@ struct MobileReaderView: View {
                                    height: $articleHeight,
                                    fontSize: appState.settings.articleFontSize.bodyFontSize,
                                    lineHeight: appState.settings.articleLineSpacing.multiplier,
-                                   fontFamily: appState.settings.articleTextCSSFontFamily,
+                                   fontFamily: appState.settings.contentTypeface.cssFontFamily,
                                    theme: theme,
                                    accessibilityContrast: contrast == .increased,
                                    reduceTransparency: reduceTransparency)
