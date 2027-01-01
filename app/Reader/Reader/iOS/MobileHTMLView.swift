@@ -132,10 +132,6 @@ struct MobileHTMLView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             parent.onLoaded()
-            // A page reloaded while the reader is far down it (the text size
-            // changed, say) is not drawn there until something asks.
-            webView.setNeedsLayout()
-            webView.scrollView.setNeedsDisplay()
         }
 
         /// A tapped link opens in the browser; the page itself never navigates.

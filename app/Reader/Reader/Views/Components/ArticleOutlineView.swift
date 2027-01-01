@@ -10,6 +10,9 @@ struct ArticleOutlineView: View {
     let textColor: Color
     let secondaryColor: Color
     let onSelect: (ArticleOutline.Item) -> Void
+    /// Called when a long outline is shortened again, which moves the text
+    /// below it a long way up.
+    var onShowFewer: () -> Void = {}
 
     /// A long outline starts short, so the article's text stays within reach.
     @State private var showsAll = false
@@ -60,7 +63,10 @@ struct ArticleOutlineView: View {
                 .accessibilityValue(item.index == markedIndex ? "Current section" : "")
             }
             if shown.count < items.count || showsAll && items.count > Self.shortCount {
-                Button(showsAll ? "Show Fewer" : "Show All \(items.count)") { showsAll.toggle() }
+                Button(showsAll ? "Show Fewer" : "Show All \(items.count)") {
+                    showsAll.toggle()
+                    if !showsAll { onShowFewer() }
+                }
                     .buttonStyle(.plain)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.tint)
@@ -78,6 +84,14 @@ struct ArticleOutlineView: View {
     private func isPast(_ item: ArticleOutline.Item) -> Bool {
         guard let markedIndex else { return false }
         return item.index < markedIndex
+    }
+}
+
+extension ArticleOutlineView {
+    func onShowFewer(_ action: @escaping () -> Void) -> ArticleOutlineView {
+        var copy = self
+        copy.onShowFewer = action
+        return copy
     }
 }
 
@@ -139,6 +153,10 @@ struct OutlinedArticle<Page: View>: View {
                                    textColor: textColor, secondaryColor: secondaryColor) { item in
                     jump(to: item)
                 }
+                // Shortening the list leaves the reader far down a page the
+                // web view has not drawn, so go back to the list.
+                .onShowFewer { scrollTo(Self.outlineID) }
+                .id(Self.outlineID)
             }
             page(outline.html) { headingTops = $0 }
                 .overlay(alignment: .topLeading) { anchors }
@@ -187,6 +205,8 @@ struct OutlinedArticle<Page: View>: View {
             return last
         }
     }
+
+    private static let outlineID = "article-outline"
 
     private static func anchorID(_ index: Int) -> String { "outline-\(index)" }
 
