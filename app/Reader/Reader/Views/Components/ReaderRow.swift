@@ -69,10 +69,32 @@ struct ReaderRow: View {
     /// The row's laid-out width; decides whether a picture fits.
     @State private var rowWidth: CGFloat = 0
 
-    /// Below this the picture would leave the headline a few letters a line
-    /// (the mark, favicon, time and a 64-point picture take about 160 points),
-    /// so a narrow list shows headlines only.
-    static let minimumWidthForPicture: CGFloat = 270
+    /// Below this the time beside the headline and a 64-point picture would
+    /// leave the headline a few letters a line (with the mark and favicon they
+    /// take about 160 points), so the row restacks: the time moves down to the
+    /// source line and the picture shrinks.
+    static let minimumWidthForFullRow: CGFloat = 270
+    /// Below this even the small picture crowds the headline out.
+    static let minimumWidthForPicture: CGFloat = 170
+
+    private var showsPicture: Bool {
+        imageURL != nil && appState.settings.listDensity != .compact
+            && rowWidth >= Self.minimumWidthForPicture
+    }
+
+    /// The narrow-list layout of a row with a picture.
+    private var isRestacked: Bool {
+        showsPicture && rowWidth < Self.minimumWidthForFullRow
+    }
+
+    private var timeLabel: some View {
+        Text(time)
+            .paneFont(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .layoutPriority(1)
+    }
 
     private var hoverPreviewAllowed: Bool {
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion &&
@@ -120,12 +142,7 @@ struct ReaderRow: View {
                         .foregroundStyle(isRead ? .secondary : .primary)
                         .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
                     Spacer(minLength: 0)
-                    Text(time)
-                        .paneFont(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .layoutPriority(1)
+                    if !isRestacked { timeLabel }
                 }
                 HStack(spacing: 4) {
                     Text(source).lineLimit(1)
@@ -136,6 +153,7 @@ struct ReaderRow: View {
                     if hasRelated { Image(systemName: "link").help("Related articles available") }
                     if hasChat { Image(systemName: "bubble.left").help("Has an Ask conversation") }
                     if isInComposer { Image(systemName: "paperplane").help("In Composer") }
+                    if isRestacked { timeLabel }
                 }
                 .paneFont(.caption)
                 .foregroundStyle(.secondary)
@@ -150,9 +168,9 @@ struct ReaderRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
             // Compact rows are one line of text; a picture would double them.
-            if let imageURL, appState.settings.listDensity != .compact,
-               rowWidth >= Self.minimumWidthForPicture {
-                StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .spacious ? 60 : 48)
+            if let imageURL, showsPicture {
+                StoryThumbnail(url: imageURL,
+                               height: isRestacked ? 36 : (appState.settings.listDensity == .spacious ? 60 : 48))
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
