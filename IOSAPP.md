@@ -120,6 +120,16 @@ this, so iOS changes are built on a Mac.
   toggles back if it landed wrong. Other changes made offline (Featured,
   the Library, Ask) still fail with a message. The Mac client has no
   cache and no queue.
+- Extract and site login: the reader's More menu has the Mac's three
+  actions under the same names. Extract Article asks the backend to fetch
+  the text. Log in to Site… opens the article in a browser sheet
+  (`iOS/MobileSiteLoginView.swift`) whose cookies stay in the app's own
+  store; Done extracts with that session. Extract with App Session loads
+  the page in a hidden web view on the device with those cookies and sends
+  the HTML to the backend (`AuthenticatedFetcher`, now shared with the
+  Mac). On iOS both web views name themselves mobile Safari, so a site
+  sees one browser for the sign-in and the fetch. Signing out of Reader
+  clears the site cookies. Feed articles only, as on the Mac.
 - Background refresh (`iOS/MobileBackgroundRefresh.swift`): when iOS gives
   the app a turn, it loads the feeds and the first page of All Articles
   and Unread, which the offline cache saves. Scheduled each time the app

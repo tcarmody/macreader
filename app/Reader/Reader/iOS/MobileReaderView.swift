@@ -10,6 +10,9 @@ struct MobileReaderView: View {
     /// The article a summary is being generated for, if any.
     @State private var summarizingID: Int?
     @State private var showAsk = false
+    /// The article whose text is being extracted, if any.
+    @State private var extractingID: Int?
+    @State private var showLogin = false
     @State private var reading = ArticleReading()
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
@@ -64,10 +67,18 @@ struct MobileReaderView: View {
                     MobileArticleBody(itemID: "feed-\(detail.id)",
                                       html: ReaderHTML.removingRepeatedTitle(from: content, title: detail.displayTitle),
                                       scrollProxy: proxy, reading: $reading)
+                } else if extractingID == detail.id {
+                    ProgressView("Extracting article…")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Spacing.large)
                 } else {
-                    Text("This article has no text yet. Open it in Safari to read it at the source.")
-                        .font(.callout)
-                        .foregroundStyle(theme.palette.secondaryTextColor)
+                    VStack(alignment: .leading, spacing: Spacing.medium) {
+                        Text("This article has no text yet. Extract it to read it here.")
+                            .font(.callout)
+                            .foregroundStyle(theme.palette.secondaryTextColor)
+                        Button("Extract Article") { extract(detail) }
+                            .buttonStyle(.bordered)
+                    }
                 }
             }
             .padding(Spacing.large)
@@ -75,6 +86,23 @@ struct MobileReaderView: View {
             .frame(maxWidth: .infinity)
         }
         .overlay(alignment: .top) { MobileReadingStrip(reading: reading, theme: theme) }
+        .overlay(alignment: .bottom) {
+            // An article that already has text stays readable while a new
+            // copy is fetched, so the progress sits over it.
+            if extractingID == detail.id, !(detail.content ?? "").isEmpty {
+                Label {
+                    Text("Extracting article…")
+                } icon: {
+                    ProgressView()
+                }
+                .font(.footnote)
+                .padding(.horizontal, Spacing.large)
+                .padding(.vertical, Spacing.small)
+                .background(.regularMaterial, in: Capsule())
+                .padding(.bottom, Spacing.large)
+                .accessibilityElement(children: .combine)
+            }
+        }
         }
         .id(detail.id)
         // The headline scrolls under the bar. The default soft edge leaves it
@@ -83,6 +111,13 @@ struct MobileReaderView: View {
         .scrollEdgeEffectStyle(.hard, for: .top)
         .sheet(isPresented: $showAsk) {
             MobileAskView(articleID: detail.id, title: detail.displayTitle)
+        }
+        .sheet(isPresented: $showLogin) {
+            // Signing in is for reading this article, so Done extracts it
+            // with the new session, as the Mac does.
+            MobileSiteLoginView(initialURL: detail.originalUrl) {
+                extract(detail, withSession: true)
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -120,6 +155,24 @@ struct MobileReaderView: View {
                         MobileFeatureButton(article: article)
                     }
                     Divider()
+                    Section {
+                        Button {
+                            extract(detail)
+                        } label: {
+                            Label("Extract Article", systemImage: "arrow.down.doc")
+                        }
+                        Button {
+                            extract(detail, withSession: true)
+                        } label: {
+                            Label("Extract with App Session", systemImage: "key")
+                        }
+                        Button {
+                            showLogin = true
+                        } label: {
+                            Label("Log in to Site…", systemImage: "person.badge.key")
+                        }
+                    }
+                    .disabled(extractingID != nil)
                     Button {
                         openURL(detail.originalUrl)
                     } label: {
@@ -134,6 +187,33 @@ struct MobileReaderView: View {
 
     private func hasSummary(_ detail: ArticleDetail) -> Bool {
         detail.summaryFull != nil || detail.summaryShort != nil || !(detail.keyPoints ?? []).isEmpty
+    }
+
+    /// Fetches the article's full text. With `withSession`, the page is
+    /// loaded on this device with the sites' sign-ins from Log in to Site,
+    /// then sent to the backend to extract; otherwise the backend fetches it.
+    private func extract(_ detail: ArticleDetail, withSession: Bool = false) {
+        guard extractingID == nil else { return }
+        let id = detail.id
+        extractingID = id
+        Task {
+            defer { extractingID = nil }
+            do {
+                if withSession {
+                    try await appState.fetchArticleContentAuthenticated(articleId: id, url: detail.originalUrl)
+                } else {
+                    try await appState.fetchArticleContent(articleId: id)
+                }
+                // Replaces the copy saved for offline with the new text.
+                _ = try? await appState.apiClient.getArticle(id: id)
+            } catch {
+                if error.isOffline {
+                    appState.error = "You're offline. Extract the article when you're connected."
+                } else if !error.isCancellation {
+                    appState.error = error.localizedDescription
+                }
+            }
+        }
     }
 
     private func summarize(_ id: Int) {
