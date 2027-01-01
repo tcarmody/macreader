@@ -77,20 +77,26 @@ describe('ArticleList', () => {
     expect(within(screen.getByRole('button', { current: true })).getByText('Unrelated piece')).toBeInTheDocument()
   })
 
-  it('shows a story image on rows of the Featured list only', async () => {
-    const pictured = makeArticle(9, { title: 'Pictured', is_featured: true, featured_image: 'https://cdn.example.com/lead.jpg' })
-    vi.mocked(api.getArticles).mockResolvedValue([pictured, makeArticle(10, { title: 'Plain', is_featured: true })])
+  it('shows a story image on every row that has one', async () => {
+    const pictured = makeArticle(9, { title: 'Pictured', featured_image: 'https://cdn.example.com/lead.jpg' })
+    vi.mocked(api.getArticles).mockResolvedValue([pictured, makeArticle(10, { title: 'Plain' })])
 
     renderList()
     await screen.findByText('Pictured')
-    expect(document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')).toBeNull()
+    const images = document.querySelectorAll('img[src^="https://cdn.example.com/"]')
+    expect(images).toHaveLength(1)
+    expect(images[0].getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(images[0].closest('button')).toHaveTextContent('Pictured')
+  })
 
-    useAppStore.setState({ selectedFilter: 'featured' })
-    await vi.waitFor(() =>
-      expect(document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')).not.toBeNull()
-    )
-    const image = document.querySelector('img[src="https://cdn.example.com/lead.jpg"]')!
-    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
-    expect(image.closest('button')).toHaveTextContent('Pictured')
+  it('opens with a briefing line: the day, then what is unread', async () => {
+    vi.mocked(api.getFeeds).mockResolvedValue([
+      { id: 1, url: 'https://a.example/feed', name: 'A', category: null, last_fetched: null, unread_count: 7, fetch_error: null, is_public: true },
+      { id: 2, url: 'https://b.example/feed', name: 'B', category: null, last_fetched: null, unread_count: 0, fetch_error: null, is_public: true },
+    ])
+    vi.mocked(api.getArticles).mockResolvedValue([makeArticle(11, { title: 'Anything' })])
+
+    renderList()
+    expect(await screen.findByText(/7 unread from 1 source/)).toBeInTheDocument()
   })
 })

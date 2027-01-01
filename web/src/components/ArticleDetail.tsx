@@ -188,12 +188,12 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
     return () => viewport.removeEventListener('scroll', handleScroll)
   }, [mainTab, inspectorVisible, selectedArticleId])
 
-  // Land on the AI Summary tab when a summary already exists (featured /
-  // highlights / library-style entries), otherwise the full article. Applied
-  // once per article — manual tab switches afterward stick.
+  // Every article opens on the article itself; when it has a summary, the
+  // "At a glance" panel leads it. Applied once per article, so manual tab
+  // switches afterward stick.
   if (article && article.id !== defaultTabForId) {
     setDefaultTabForId(article.id)
-    setActiveTab(article.summary_full || article.summary_short ? 'ai' : 'article')
+    setActiveTab('article')
   }
 
   if (!selectedArticleId) {
@@ -593,6 +593,9 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
   // in the inspector beside the article, never both at once.
   const sectionClass = inspectorVisible ? 'p-4' : 'max-w-3xl mx-auto p-8'
 
+  // The first key points, for the "At a glance" panel that opens the article.
+  const glancePoints = (article.key_points ?? []).slice(0, 3)
+
   const summarySection = (
     <div className={sectionClass}>
       {hasSummary ? (
@@ -794,6 +797,37 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
         {mainTab === 'article' && (
           <>
             <article className="max-w-3xl mx-auto px-8 pt-6 pb-8">
+            {hasContent && (article.summary_short || glancePoints.length > 0) && (
+              <section
+                aria-labelledby="at-a-glance"
+                className="mb-6 rounded-md border-l-[3px] border-primary bg-muted/50 px-4 py-3"
+              >
+                <div className="mb-1.5 flex items-center gap-2">
+                  <h2 id="at-a-glance" className="text-xs font-semibold uppercase tracking-wider">
+                    At a glance
+                  </h2>
+                  <span className="text-xs text-muted-foreground">Generated</span>
+                </div>
+                {article.summary_short && (
+                  <p className="text-[15px] font-medium leading-6">{smartQuotes(article.summary_short)}</p>
+                )}
+                {glancePoints.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-5 marker:text-muted-foreground">
+                    {glancePoints.map((point) => (
+                      <li key={point}>{smartQuotes(point)}</li>
+                    ))}
+                  </ul>
+                )}
+                {!inspectorVisible && (article.summary_full || (article.key_points?.length ?? 0) > glancePoints.length) && (
+                  <button
+                    onClick={() => setActiveTab('ai')}
+                    className="mt-2 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                  >
+                    Full summary
+                  </button>
+                )}
+              </section>
+            )}
             {hasContent ? (
               <div
                 className="article-content prose prose-slate dark:prose-invert max-w-none"
