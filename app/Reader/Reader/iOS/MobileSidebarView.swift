@@ -17,6 +17,7 @@ struct MobileSidebarView: View {
                 filterRow(.all, "All Articles", "tray.full")
                 filterRow(.bookmarked, "Saved", "bookmark")
                 filterRow(.featured, "Featured", "star")
+                filterRow(.library, "Library", "books.vertical")
             }
 
             if !appState.savedSearches.isEmpty {

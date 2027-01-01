@@ -91,8 +91,17 @@ this, so iOS changes are built on a Mac.
   reading settings.
 - Curation is in: Feature with an optional note, edit the note, Remove from
   Featured (`iOS/MobileFeatureSheet.swift`, opened through the shared
-  `featureFlowArticle`), search, and pinning or unpinning a search. Ask and
-  the Library come in later steps.
+  `featureFlowArticle`), search, and pinning or unpinning a search.
+- Ask is in (`iOS/MobileAskView.swift`): a sheet from the reader's toolbar,
+  on the same conversation the Mac shows. It calls the chat API directly,
+  as the Mac's section does.
+- The Library is in (`iOS/MobileLibraryViews.swift`): browse, read, add a
+  link, mark read, save, delete, summarize and Ask. Uploading files, and
+  the type filter and sort menu, are not. The shell swaps the list and
+  reader columns on `showLibrary`, and sets the new filter before
+  `deselectLibrary()`, which otherwise falls back to All Articles.
+- The summary card, the summary prompt and the article body are shared by
+  both readers (`iOS/MobileReaderParts.swift`).
 - **Search is global,** as on the Mac, and debounced in the list view. Pull
   to refresh during a search runs the search again.
 - **The shell runs a pinned search when it is selected.** On the Mac the

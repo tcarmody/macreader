@@ -10,6 +10,7 @@ struct MobileShellView: View {
 
     @State private var sidebarSelection: ArticleFilter?
     @State private var selectedArticleID: Article.ID?
+    @State private var selectedLibraryItemID: LibraryItem.ID?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showSettings = false
 
@@ -17,13 +18,21 @@ struct MobileShellView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             MobileSidebarView(selection: $sidebarSelection, showSettings: $showSettings)
         } content: {
-            MobileArticleListView(selectedArticleID: $selectedArticleID)
+            if appState.showLibrary {
+                MobileLibraryListView(selectedItemID: $selectedLibraryItemID)
+            } else {
+                MobileArticleListView(selectedArticleID: $selectedArticleID)
+            }
         } detail: {
-            MobileReaderView()
+            if appState.showLibrary {
+                MobileLibraryReaderView()
+            } else {
+                MobileReaderView()
+            }
         }
         .task {
-            // The Library arrives with a later step; a saved Library
-            // selection from a shared settings file falls back to All.
+            // The app always opens on articles; a Library selection left in
+            // the saved settings falls back to All.
             if appState.selectedFilter == .library { appState.selectedFilter = .all }
             sidebarSelection = appState.selectedFilter
             await appState.startServer()
@@ -33,16 +42,28 @@ struct MobileShellView: View {
             selectedArticleID = nil
             appState.selectedArticle = nil
             appState.selectedArticleDetail = nil
-            if case .savedSearch(let id, _) = filter,
-               let saved = appState.savedSearches.first(where: { $0.id == id }) {
-                // The Mac's sidebar runs a pinned search when it becomes
-                // selected; here the shell does.
-                appState.selectedFilter = saved.filter
-                Task { await appState.runSavedSearch(saved) }
+            selectedLibraryItemID = nil
+            if filter == .library {
+                // A search left in the field would filter the Library unseen.
+                appState.searchQuery = ""
+                appState.selectLibrary()
                 return
             }
-            appState.selectedFilter = filter
-            Task { await appState.reloadArticles() }
+            var pinned: SavedSearch?
+            if case .savedSearch(let id, _) = filter {
+                pinned = appState.savedSearches.first { $0.id == id }
+            }
+            // Set the new filter before leaving the Library: leaving it while
+            // it is still selected falls back to All Articles.
+            appState.selectedFilter = pinned?.filter ?? filter
+            if appState.showLibrary { appState.deselectLibrary() }
+            if let pinned {
+                // The Mac's sidebar runs a pinned search when it becomes
+                // selected; here the shell does.
+                Task { await appState.runSavedSearch(pinned) }
+            } else {
+                Task { await appState.reloadArticles() }
+            }
         }
         // The filter can change from outside the sidebar: unpinning the
         // selected search falls back to All Articles.
@@ -50,6 +71,9 @@ struct MobileShellView: View {
             guard sidebarSelection != filter else { return }
             sidebarSelection = filter
             Task { await appState.reloadArticles() }
+        }
+        .onChange(of: selectedLibraryItemID) { _, id in
+            appState.setLibrarySelection(id.map { [$0] } ?? [])
         }
         .onChange(of: selectedArticleID) { _, id in
             guard let id else {

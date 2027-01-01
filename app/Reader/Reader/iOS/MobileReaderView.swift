@@ -6,14 +6,10 @@ import DPUI
 struct MobileReaderView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.openURL) private var openURL
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var systemScheme
-    @State private var articleHeight: CGFloat = 200
     /// The article a summary is being generated for, if any.
     @State private var summarizingID: Int?
-    /// The article whose body the web view has finished loading.
-    @State private var loadedBodyID: Int?
+    @State private var showAsk = false
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
 
@@ -42,29 +38,16 @@ struct MobileReaderView: View {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 header(detail)
                 if hasSummary(detail) {
-                    summary(detail)
+                    MobileSummaryCard(text: detail.summaryFull ?? detail.summaryShort,
+                                      keyPoints: detail.keyPoints ?? [],
+                                      theme: theme)
                 } else {
-                    summaryPrompt(detail)
+                    MobileSummaryPrompt(isWorking: summarizingID == detail.id,
+                                        isDisabled: summarizingID != nil,
+                                        theme: theme) { summarize(detail.id) }
                 }
                 if let content = detail.content, !content.isEmpty {
-                    MobileHTMLView(html: content,
-                                   height: $articleHeight,
-                                   fontSize: appState.settings.articleFontSize.bodyFontSize,
-                                   lineHeight: appState.settings.articleLineSpacing.multiplier,
-                                   fontFamily: appState.settings.contentTypeface.cssFontFamily,
-                                   theme: theme,
-                                   accessibilityContrast: contrast == .increased,
-                                   reduceTransparency: reduceTransparency,
-                                   onLoaded: { loadedBodyID = detail.id })
-                        .frame(height: articleHeight)
-                        .opacity(loadedBodyID == detail.id ? 1 : 0)
-                        .overlay(alignment: .top) {
-                            if loadedBodyID != detail.id {
-                                ProgressView()
-                                    .padding(.top, Spacing.large)
-                                    .accessibilityLabel("Loading article")
-                            }
-                        }
+                    MobileArticleBody(itemID: "feed-\(detail.id)", html: content)
                 } else {
                     Text("This article has no text yet. Open it in Safari to read it at the source.")
                         .font(.callout)
@@ -80,6 +63,9 @@ struct MobileReaderView: View {
         // legible behind the buttons; a hard edge gives the bar its own
         // surface. (A visible toolbar background has no effect on iOS 26.)
         .scrollEdgeEffectStyle(.hard, for: .top)
+        .sheet(isPresented: $showAsk) {
+            MobileAskView(articleID: detail.id, title: detail.displayTitle)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
@@ -87,6 +73,11 @@ struct MobileReaderView: View {
                 } label: {
                     Label(detail.isBookmarked ? "Remove from Saved" : "Save",
                           systemImage: detail.isBookmarked ? "bookmark.fill" : "bookmark")
+                }
+                Button {
+                    showAsk = true
+                } label: {
+                    Label("Ask", systemImage: FeatureSymbol.ask)
                 }
                 ShareLink(item: detail.originalUrl, subject: Text(detail.displayTitle)) {
                     Label("Share", systemImage: "square.and.arrow.up")
@@ -142,25 +133,6 @@ struct MobileReaderView: View {
         }
     }
 
-    /// Shown in the summary's place when an article has none yet.
-    private func summaryPrompt(_ detail: ArticleDetail) -> some View {
-        HStack(spacing: Spacing.medium) {
-            if summarizingID == detail.id {
-                ProgressView()
-                Text("Generating summary…")
-            } else {
-                Button("Generate Summary") { summarize(detail.id) }
-                    .disabled(summarizingID != nil)
-            }
-            Spacer(minLength: 0)
-        }
-        .font(.callout)
-        .foregroundStyle(theme.palette.textColor)
-        .padding(Spacing.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.palette.chromeBackground, in: RoundedRectangle(cornerRadius: 12))
-    }
-
     private func header(_ detail: ArticleDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             Text(detail.displayTitle)
@@ -193,38 +165,6 @@ struct MobileReaderView: View {
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
-    }
-
-    private func summary(_ detail: ArticleDetail) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            HStack(spacing: Spacing.small) {
-                Text("Summary")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Generated")
-                    .font(.caption)
-                    .foregroundStyle(theme.palette.secondaryTextColor)
-            }
-            if let text = detail.summaryFull ?? detail.summaryShort {
-                Text(text)
-                    .font(.body)
-            }
-            if let points = detail.keyPoints, !points.isEmpty {
-                VStack(alignment: .leading, spacing: Spacing.small) {
-                    ForEach(points, id: \.self) { point in
-                        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                            Text("•").accessibilityHidden(true)
-                            Text(point)
-                        }
-                    }
-                }
-                .font(.callout)
-            }
-        }
-        .foregroundStyle(theme.palette.textColor)
-        .padding(Spacing.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.palette.chromeBackground, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 #endif
