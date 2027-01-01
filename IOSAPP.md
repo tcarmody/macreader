@@ -116,6 +116,18 @@ this, so iOS changes are built on a Mac.
   task identifier and the `fetch` background mode are in
   `ReaderiOS/Info.plist`, which Xcode merges with the generated keys. It
   does not ask the backend to refresh feeds, and sends no notifications.
+- Share extension (`ReaderiOS/Share/`, target `ReaderShare`, bundle id
+  `com.tcarmody.Reader.Share`): "Reader" in another app's share sheet
+  saves the link to the Library with a summary. It is its own small code,
+  not ReaderKit: one Keychain read and one request. It reads the key the
+  app saved through the app's own Keychain group
+  (`$(AppIdentifierPrefix)com.tcarmody.Reader` in its entitlements), so
+  the app needs no change and nobody signs in twice. That prefix is the
+  developer team, so the extension finds the key only in builds made with
+  `IOS_TEAM` set; without it the extension builds and says to sign in.
+- `make ios-device` builds for an iPhone or iPad, signed with `IOS_TEAM`.
+  Setting `IOS_TEAM` for a Simulator build changes the app's Keychain
+  prefix, so the first such build asks for sign-in once more.
 - The summary card, the summary prompt and the article body are shared by
   both readers (`iOS/MobileReaderParts.swift`).
 - **Search is global,** as on the Mac, and debounced in the list view. Pull

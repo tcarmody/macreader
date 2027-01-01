@@ -23,6 +23,7 @@ targets:
     dependencies:
       - package: Reader
         product: ReaderKit
+      - target: ReaderShare
     settings:
       base:
         PRODUCT_NAME: Reader
@@ -42,6 +43,31 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.news
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+  # "Reader" in other apps' share sheets: saves a link to the Library. Its
+  # own small code, not ReaderKit. It reads the key the app saved, through
+  # the app's Keychain group, which needs a signing team: without IOS_TEAM
+  # it builds, but answers "sign in first".
+  ReaderShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share/ShareViewController.swift
+      - path: Share/Info.plist
+        buildPhase: none
+    settings:
+      base:
+        PRODUCT_NAME: ReaderShare
+        PRODUCT_BUNDLE_IDENTIFIER: com.tcarmody.Reader.Share
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Share/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Reader
+        CODE_SIGN_ENTITLEMENTS: Share/ReaderShare.entitlements
         CODE_SIGN_STYLE: Automatic
         ENABLE_USER_SCRIPT_SANDBOXING: YES
 schemes:
