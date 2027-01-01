@@ -40,7 +40,7 @@ let package = Package(
     dependencies: [
         // DPUI: the UI tokens shared with Composer (spacing, status tones,
         // list density, theme palettes, text scale steps).
-        .package(url: "https://github.com/tcarmody/datapoints-common", from: "0.8.0"),
+        .package(url: "https://github.com/tcarmody/datapoints-common", from: "0.8.5"),
     ],
     targets: [
         .target(

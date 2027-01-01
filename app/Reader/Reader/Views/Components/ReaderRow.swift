@@ -23,6 +23,17 @@ struct StoryThumbnail: View {
     }
 }
 
+/// A row's headline in the type theme's face, at the pane's text size.
+private struct RowHeadlineFont: ViewModifier {
+    @Environment(\.paneFontScale) private var scale
+    let theme: TypeTheme
+    let isRead: Bool
+
+    func body(content: Content) -> some View {
+        content.font(theme.headlineFont(size: Font.TextStyle.headline.macPointSize * scale, read: isRead))
+    }
+}
+
 /// One layout and density policy for every item in the middle column.
 struct ReaderRow: View {
     let title: String
@@ -87,8 +98,7 @@ struct ReaderRow: View {
             VStack(alignment: .leading, spacing: appState.settings.listDensity == .compact ? 2 : 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(highlightedTitle)
-                        .paneFont(.headline)
-                        .fontWeight(isRead ? .regular : .semibold)
+                        .modifier(RowHeadlineFont(theme: appState.settings.typeTheme, isRead: isRead))
                         .foregroundStyle(isRead ? .secondary : .primary)
                         .lineLimit(appState.settings.listDensity == .compact ? 1 : 2)
                     Spacer(minLength: 0)

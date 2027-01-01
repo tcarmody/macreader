@@ -9,6 +9,7 @@ enum ReaderHTML {
     /// typography.
     static func styles(
         fontFamily: String,
+        headlineTheme: TypeTheme? = nil,
         fontSize: CGFloat,
         lineHeight: CGFloat,
         theme: ArticleTheme,
@@ -17,6 +18,7 @@ enum ReaderHTML {
     ) -> String {
         """
         \(BundledFont.fontFaceCSS(for: fontFamily))
+        \(headlineTheme.map { BundledFont.fontFaceCSS(for: $0.headlineCSSFontFamily) } ?? "")
         \(theme.cssStyles(accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
         body {
             font-family: \(fontFamily);
@@ -63,7 +65,8 @@ enum ReaderHTML {
         h1, h2, h3, h4, h5, h6 {
             margin-top: 24px;
             margin-bottom: 12px;
-            font-weight: 600;
+            font-weight: \(headlineTheme?.headlineCSSWeight ?? 600);
+            \(headlineTheme.map { "font-family: \($0.headlineCSSFontFamily);" } ?? "")
         }
         h1 { font-size: 1.5em; }
         h2 { font-size: 1.3em; }

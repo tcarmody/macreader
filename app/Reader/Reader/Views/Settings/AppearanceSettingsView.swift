@@ -9,6 +9,7 @@ struct AppearanceSettingsView: View {
     @Binding var listDensity: ListDensity
     @Binding var appTypeface: AppTypeface
     @Binding var contentTypeface: ContentTypeface
+    @Binding var typeTheme: TypeTheme
     @Binding var articleTheme: ArticleTheme
     @Binding var readerModeFontSize: ArticleFontSize
     @Binding var readerModeLineSpacing: ArticleLineSpacing
@@ -45,6 +46,16 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
+                Picker("Typefaces", selection: $typeTheme) {
+                    ForEach(TypeTheme.allCases) { theme in
+                        Text(theme.label).tag(theme)
+                    }
+                }
+
+                Text("\(typeTheme.description). Used for headlines and article text.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
                 Picker("App typeface", selection: $appTypeface) {
                     ForEach(AppTypeface.allCases, id: \.self) { typeface in
                         Text(typeface.label)
@@ -59,7 +70,7 @@ struct AppearanceSettingsView: View {
                     }
                 }
 
-                Text("App typeface is used for titles, summaries, and key points. Content typeface is used for the original HTML article content.")
+                Text("App typeface is used for summaries and key points. Content typeface replaces the theme's face for article text.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
@@ -120,7 +131,7 @@ struct AppearanceSettingsView: View {
                 // Preview of current settings
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Sample Article Title")
-                        .font(appTypeface.font(size: articleFontSize.titleFontSize, weight: .bold))
+                        .font(typeTheme.headlineFont(size: articleFontSize.titleFontSize))
 
                     Text("This is a preview of how article content will appear with your current font and spacing settings.")
                         .font(appTypeface.font(size: articleFontSize.bodyFontSize))

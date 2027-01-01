@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import DPUI
 
 /// Shared reader; origin changes capabilities, never the reading layout.
 struct ReaderDetailView: View {
@@ -166,8 +167,10 @@ struct ReaderDetailView: View {
         case .article:
             if let content = item.content, !content.isEmpty {
                 HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
-                    fontSize: fontSize.bodyFontSize, lineHeight: lineSpacing.multiplier,
-                    fontFamily: appState.settings.contentTypeface.cssFontFamily, theme: theme,
+                    fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
+                    lineHeight: lineSpacing.multiplier,
+                    fontFamily: appState.settings.articleTextCSSFontFamily,
+                    headlineTheme: appState.settings.typeTheme, theme: theme,
                     accessibilityContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
                     reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
                     onSelectionChange: { text in
@@ -497,7 +500,7 @@ private struct ReaderHeader: View {
             Label(item.source, systemImage: item.sourceSymbol)
                 .font(.subheadline).foregroundStyle(appState.settings.articleTheme.secondaryTextColor)
             Text(item.title)
-                .font(appState.settings.appTypeface.font(size: fontSize.titleFontSize, weight: .bold))
+                .font(appState.settings.typeTheme.headlineFont(size: fontSize.titleFontSize))
                 .textSelection(.enabled).accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { metadata }

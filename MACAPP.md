@@ -182,8 +182,21 @@ commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
 
 ## Typefaces
 
-Settings > Appearance offers an app typeface (titles, summaries) and a
-content typeface (the article's HTML). Besides the faces macOS ships,
+A **type theme** (`TypeTheme` in DPUI, Settings > Appearance >
+Typefaces) pairs a headline face with an article-text face: Front Page
+(Libre Franklin over Newsreader, the default), Bulletin, Wire, Standard,
+Metro and Paperback. Headlines are list-row titles, the reader's title
+and headings inside an article. Everything else (summaries, labels,
+controls, window chrome) is untouched. The web app has the same six
+under the same ids (`web/src/lib/type-themes.ts`).
+
+The content typeface's first choice, "From the Typefaces Theme", is the
+default; any other choice replaces the theme's face for article text
+only. Before type themes the default was the system font, so a saved
+`system` moves to the theme once (`AppSettings.contentTypeface(stored:hasTypeTheme:)`).
+
+Settings > Appearance also offers an app typeface (summaries, key points)
+and a content typeface (the article's HTML). Besides the faces macOS ships,
 both lists offer EB Garamond and Courier Prime, which ship inside DPUI
 (`BundledFont`) and are registered at launch in `RSSReaderApp.init`.
 The reader is a WKWebView in another process that can't see those, so
