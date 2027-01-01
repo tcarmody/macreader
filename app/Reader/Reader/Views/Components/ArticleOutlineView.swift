@@ -11,6 +11,29 @@ struct ArticleOutlineView: View {
     let secondaryColor: Color
     let onSelect: (ArticleOutline.Item) -> Void
 
+    /// A long outline starts short, so the article's text stays within reach.
+    @State private var showsAll = false
+    private static let shortCount = 8
+
+    /// A long outline keeps to its top-level sections when there are enough
+    /// of them; otherwise every heading is listed.
+    private var candidates: [ArticleOutline.Item] {
+        guard items.count > Self.shortCount else { return items }
+        let top = items.filter { $0.depth == 1 }
+        return top.count >= ArticleOutline.minimumItems ? top : items
+    }
+
+    private var shown: [ArticleOutline.Item] {
+        showsAll ? items : Array(candidates.prefix(Self.shortCount))
+    }
+
+    /// The listed entry for the section being read: the current heading, or
+    /// the nearest listed one before it.
+    private var markedIndex: Int? {
+        guard let activeIndex else { return nil }
+        return shown.last { $0.index <= activeIndex }?.index
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
             Text("IN THIS ARTICLE")
@@ -19,13 +42,13 @@ struct ArticleOutlineView: View {
                 .foregroundStyle(secondaryColor)
                 .accessibilityLabel("In this article")
                 .accessibilityAddTraits(.isHeader)
-            ForEach(items) { item in
+            ForEach(shown) { item in
                 Button {
                     onSelect(item)
                 } label: {
                     Text(item.text)
                         .font(.callout)
-                        .fontWeight(item.index == activeIndex ? .semibold : .regular)
+                        .fontWeight(item.index == markedIndex ? .semibold : .regular)
                         .foregroundStyle(isPast(item) ? secondaryColor : textColor)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,7 +57,14 @@ struct ArticleOutlineView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(item.index == activeIndex ? "Current section" : "")
+                .accessibilityValue(item.index == markedIndex ? "Current section" : "")
+            }
+            if shown.count < items.count || showsAll && items.count > Self.shortCount {
+                Button(showsAll ? "Show Fewer" : "Show All \(items.count)") { showsAll.toggle() }
+                    .buttonStyle(.plain)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.tint)
+                    .padding(.top, Spacing.tight)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,13 +76,16 @@ struct ArticleOutlineView: View {
     }
 
     private func isPast(_ item: ArticleOutline.Item) -> Bool {
-        guard let activeIndex else { return false }
-        return item.index < activeIndex
+        guard let markedIndex else { return false }
+        return item.index < markedIndex
     }
 }
 
 /// Where the reader is in an article.
-struct ArticleReading: Equatable {
+///
+/// Nonisolated: `onGeometryChange` needs a Sendable value whose Equatable
+/// conformance isn't tied to the main actor, the module's default.
+nonisolated struct ArticleReading: Equatable, Sendable {
     /// The heading of the section being read, when the article has an outline.
     var section: String? = nil
     /// That section's place in the outline.
@@ -126,18 +159,33 @@ struct OutlinedArticle<Page: View>: View {
     /// One invisible mark per heading, laid over the page, for the scroll
     /// view to aim at.
     private var anchors: some View {
-        ZStack(alignment: .topLeading) {
+        // Stacked end to end, so each mark's own frame starts where its
+        // heading's allowance does. (A mark pushed down with padding is found
+        // at the top of the page: the scroll view aims at the padded frame.)
+        VStack(spacing: 0) {
             if outline.isWorthShowing {
-                ForEach(Array(headingTops.enumerated()), id: \.offset) { index, top in
+                let marks = anchorTops
+                Color.clear.frame(width: 1, height: marks.first ?? 0)
+                ForEach(Array(marks.enumerated()), id: \.offset) { index, top in
+                    let next = index + 1 < marks.count ? marks[index + 1] : top + 1
                     Color.clear
-                        .frame(width: 1, height: 1)
+                        .frame(width: 1, height: max(1, next - top))
                         .id(Self.anchorID(index))
-                        .padding(.top, max(0, top - topAllowance / 2))
                 }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Where each mark starts: a little above its heading, and never above
+    /// the mark before it, so the stack's heights stay positive.
+    private var anchorTops: [CGFloat] {
+        var last: CGFloat = 0
+        return headingTops.map { top in
+            last = max(last, top - topAllowance * 0.3)
+            return last
+        }
     }
 
     private static func anchorID(_ index: Int) -> String { "outline-\(index)" }

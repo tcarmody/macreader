@@ -2,8 +2,8 @@ import Foundation
 
 /// An article's headings, for the "In this article" list, and the article's
 /// HTML with those headings marked so the page can say where each one is.
-struct ArticleOutline: Equatable {
-    struct Item: Equatable, Identifiable {
+nonisolated struct ArticleOutline: Equatable, Sendable {
+    nonisolated struct Item: Equatable, Identifiable, Sendable {
         /// Position in the article, and the heading's `data-outline` value.
         let index: Int
         let text: String
