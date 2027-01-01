@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 import DPUI
 
 /// First launch: asks for the backend's API key, checks it against the
@@ -41,18 +42,26 @@ struct MobileSignInView: View {
 
                 Section {
                     Button(action: signIn) {
-                        if isChecking {
-                            HStack(spacing: Spacing.small) {
+                        HStack(spacing: Spacing.small) {
+                            if isChecking {
                                 ProgressView()
-                                Text("Checking…")
                             }
-                        } else {
-                            Text("Sign In")
+                            Text(isChecking ? "Checking…" : "Sign In")
                         }
+                        .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .disabled(trimmedKey.isEmpty || isChecking)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
             }
+            // A readable column on iPad, where the form would otherwise run
+            // the full width of the screen.
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Reader")
         }
     }
