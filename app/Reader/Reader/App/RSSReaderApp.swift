@@ -56,6 +56,9 @@ public struct RSSReaderApp: App {
                     .environmentObject(appState)
                 }
         }
+        // A first launch opens wide enough for the sidebar, a list whose rows
+        // have room for a headline beside a picture, and a readable article.
+        .defaultSize(width: 1280, height: 800)
         .commands {
             // File menu
             CommandGroup(replacing: .newItem) {
