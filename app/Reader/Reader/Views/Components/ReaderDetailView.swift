@@ -170,7 +170,7 @@ struct ReaderDetailView: View {
                     fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
                     lineHeight: lineSpacing.multiplier,
                     fontFamily: appState.settings.articleTextCSSFontFamily,
-                    headlineTheme: appState.settings.typeTheme, theme: theme,
+                    headlineTheme: appState.settings.headlineTheme, theme: theme,
                     accessibilityContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
                     reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
                     onSelectionChange: { text in
@@ -200,13 +200,13 @@ struct ReaderDetailView: View {
                                  isSummarizing: isSummarizing, onGenerate: summarize)
         case .related:
             ArticleRelatedLinksSection(relatedLinks: item.relatedLinks, fontSize: fontSize,
-                lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface,
+                lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface,
                 isLoadingRelated: isFindingRelated, relatedLinksError: item.relatedLinksError,
                 onFindRelated: findRelated)
         case .chat:
             if item.summaryFull != nil {
                 ArticleChatSection(articleId: item.itemID, headerLabel: "Ask", fontSize: fontSize,
-                    lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface,
+                    lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface,
                     isExpanded: .constant(true), hasChat: $hasChat)
             } else {
                 ContentUnavailableView {
@@ -500,7 +500,8 @@ private struct ReaderHeader: View {
             Label(item.source, systemImage: item.sourceSymbol)
                 .font(.subheadline).foregroundStyle(appState.settings.articleTheme.secondaryTextColor)
             Text(item.title)
-                .font(appState.settings.typeTheme.headlineFont(size: fontSize.titleFontSize))
+                .font(appState.settings.headlineTheme?.headlineFont(size: fontSize.titleFontSize)
+                      ?? appState.settings.appTypeface.font(size: fontSize.titleFontSize, weight: .bold))
                 .textSelection(.enabled).accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { metadata }
@@ -533,7 +534,7 @@ private struct ReaderSummarySection: View {
             if isSummarizing { ProgressView("Generating summary…") }
             if let summary = item.summaryFull ?? item.summaryShort {
                 Text(summary.smartQuotes)
-                    .font(appState.settings.appTypeface.font(size: fontSize.bodyFontSize))
+                    .font(appState.settings.effectiveAppTypeface.font(size: fontSize.bodyFontSize))
                     .lineSpacing(fontSize.bodyFontSize * (lineSpacing.multiplier - 1))
                     .textSelection(.enabled)
             }
@@ -542,7 +543,7 @@ private struct ReaderSummarySection: View {
             }
             if !item.keyPoints.isEmpty {
                 ReaderKeyPointsSection(keyPoints: item.keyPoints, fontSize: fontSize,
-                    lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface)
+                    lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface)
             }
             if let url = item.url { Link(item.source, destination: url).font(.callout) }
         }.frame(maxWidth: .infinity, alignment: .leading)

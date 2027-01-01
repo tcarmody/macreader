@@ -4,31 +4,30 @@ import DPUI
 
 @MainActor
 final class TypeThemeSettingsTests: XCTestCase {
-    func testDefaultsAreFrontPageWithTheThemesTextFace() {
+    func testDefaultsAreFrontPage() {
         let settings = AppSettings.default
         XCTAssertEqual(settings.typeTheme, .frontPage)
-        XCTAssertEqual(settings.contentTypeface, .theme)
+        XCTAssertFalse(settings.customTypefaces)
         XCTAssertTrue(settings.articleTextCSSFontFamily.contains("Newsreader"))
+        XCTAssertEqual(settings.headlineTheme, .frontPage)
     }
 
-    func testAChosenContentTypefaceReplacesTheThemesTextFace() {
+    /// A saved app or content typeface doesn't override a theme; it applies
+    /// only under Advanced.
+    func testSavedTypefacesApplyOnlyUnderAdvanced() {
         var settings = AppSettings.default
         settings.typeTheme = .metro
-        XCTAssertTrue(settings.articleTextCSSFontFamily.contains("Avenir"))
-        XCTAssertEqual(settings.articleTextScale, TypeTheme.metro.textScale)
+        settings.appTypeface = .avenir
         settings.contentTypeface = .georgia
-        XCTAssertEqual(settings.articleTextCSSFontFamily, ContentTypeface.georgia.cssFontFamily)
-        XCTAssertEqual(settings.articleTextScale, 1)
-    }
+        XCTAssertTrue(settings.articleTextCSSFontFamily.contains("Avenir"))
+        XCTAssertEqual(settings.effectiveAppTypeface, .system)
+        XCTAssertEqual(settings.articleTextScale, TypeTheme.metro.textScale)
 
-    /// "system" was the default before type themes, so it moves to the
-    /// theme's face once; a face someone picked stays.
-    func testStoredContentTypefaceCarriesOver() {
-        XCTAssertEqual(AppSettings.contentTypeface(stored: nil, hasTypeTheme: false), .theme)
-        XCTAssertEqual(AppSettings.contentTypeface(stored: "system", hasTypeTheme: false), .theme)
-        XCTAssertEqual(AppSettings.contentTypeface(stored: "system", hasTypeTheme: true), .system)
-        XCTAssertEqual(AppSettings.contentTypeface(stored: "charter", hasTypeTheme: false), .charter)
-        XCTAssertEqual(AppSettings.contentTypeface(stored: "gone", hasTypeTheme: true), .theme)
+        settings.customTypefaces = true
+        XCTAssertEqual(settings.articleTextCSSFontFamily, ContentTypeface.georgia.cssFontFamily)
+        XCTAssertEqual(settings.effectiveAppTypeface, .avenir)
+        XCTAssertNil(settings.headlineTheme)
+        XCTAssertEqual(settings.articleTextScale, 1)
     }
 
     func testReaderStylesCarryTheHeadlineFace() {

@@ -302,9 +302,13 @@ struct AppSettings: Codable, Sendable {
     var articleLineSpacing: ArticleLineSpacing = .normal
     var listDensity: ListDensity = .comfortable
     var appTypeface: AppTypeface = .system
-    var contentTypeface: ContentTypeface = .theme
+    var contentTypeface: ContentTypeface = .system
     /// The pairing of headline and article-text faces (DPUI).
     var typeTheme: TypeTheme = .default
+    /// The Typefaces setting's "Advanced" choice: `appTypeface` and
+    /// `contentTypeface` apply in place of the type theme. Off, the theme
+    /// sets every face and those two are kept but unused.
+    var customTypefaces: Bool = false
     var articleTheme: ArticleTheme = .auto
 
     // Reader mode settings (client-side only, defaults to larger/more relaxed)
@@ -336,8 +340,9 @@ struct AppSettings: Codable, Sendable {
         articleLineSpacing: .normal,
         listDensity: .comfortable,
         appTypeface: .system,
-        contentTypeface: .theme,
+        contentTypeface: .system,
         typeTheme: .default,
+        customTypefaces: false,
         articleTheme: .auto,
         readerModeFontSize: .large,
         readerModeLineSpacing: .relaxed
@@ -345,26 +350,28 @@ struct AppSettings: Codable, Sendable {
 }
 
 extension AppSettings {
-    /// The content typeface to start with, from what was saved. Before type
-    /// themes the default was the system font, so a saved "system" from then
-    /// (no type theme saved yet) moves to the theme's face; any other choice
-    /// was the person's own and stays.
-    static func contentTypeface(stored: String?, hasTypeTheme: Bool) -> ContentTypeface {
-        guard let stored, let face = ContentTypeface(rawValue: stored) else { return .theme }
-        if face == .system && !hasTypeTheme { return .theme }
-        return face
-    }
-
-    /// The CSS font-family list for article text: the type theme's, unless
-    /// a content typeface was chosen over it.
+    /// The CSS font-family list for article text: the type theme's, or the
+    /// content typeface under Advanced.
     var articleTextCSSFontFamily: String {
-        contentTypeface == .theme ? typeTheme.textCSSFontFamily : contentTypeface.cssFontFamily
+        customTypefaces ? contentTypeface.cssFontFamily : typeTheme.textCSSFontFamily
     }
 
     /// How much larger than the chosen size article text is set, so the
     /// theme's face reads at the size of the system one.
     var articleTextScale: CGFloat {
-        contentTypeface == .theme ? typeTheme.textScale : 1
+        customTypefaces ? 1 : typeTheme.textScale
+    }
+
+    /// The theme whose headline face titles and headings use; nil under
+    /// Advanced, where they follow the app typeface as they did before themes.
+    var headlineTheme: TypeTheme? {
+        customTypefaces ? nil : typeTheme
+    }
+
+    /// The face for summaries and key points: the system font with a type
+    /// theme, the app typeface under Advanced.
+    var effectiveAppTypeface: AppTypeface {
+        customTypefaces ? appTypeface : .system
     }
 
     /// These settings with the server-side fields taken from `server`.
@@ -617,8 +624,6 @@ enum AppTypeface: String, Codable, CaseIterable, Sendable {
 
 /// Typeface options for HTML content view
 enum ContentTypeface: String, Codable, CaseIterable, Sendable {
-    /// The article-text face of the chosen type theme (the default).
-    case theme = "theme"
     // Sans-serif
     case system = "system"
     case helveticaNeue = "helvetica_neue"
@@ -658,7 +663,6 @@ enum ContentTypeface: String, Codable, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .theme: return "From the Typefaces Theme"
         case .system: return "System (San Francisco)"
         case .helveticaNeue: return "Helvetica Neue"
         case .avenir: return "Avenir"
@@ -696,10 +700,6 @@ enum ContentTypeface: String, Codable, CaseIterable, Sendable {
     /// Returns the CSS font-family value
     var cssFontFamily: String {
         switch self {
-        case .theme:
-            // Without a theme to ask, the default one's. Callers that know
-            // the theme use `AppSettings.articleTextCSSFontFamily`.
-            return TypeTheme.default.textCSSFontFamily
         case .system:
             return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
         case .helveticaNeue:

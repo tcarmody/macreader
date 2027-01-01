@@ -190,12 +190,18 @@ and headings inside an article. Everything else (summaries, labels,
 controls, window chrome) is untouched. The web app has the same six
 under the same ids (`web/src/lib/type-themes.ts`).
 
-The content typeface's first choice, "From the Typefaces Theme", is the
-default; any other choice replaces the theme's face for article text
-only. Before type themes the default was the system font, so a saved
-`system` moves to the theme once (`AppSettings.contentTypeface(stored:hasTypeTheme:)`).
+The picker's last choice is **Advanced**. Only then do the app typeface
+and content typeface pickers show and apply (`AppSettings.customTypefaces`),
+and titles follow the app typeface as they did before themes. With a
+named theme those two saved choices are kept but unused, so a theme is
+never overridden by an older setting.
 
-Settings > Appearance also offers an app typeface (summaries, key points)
+Settings > Appearance opens with a preview in the chosen colors and
+faces, then Colors (the article themes), Typefaces, Article Text, Reader
+Mode and Article List. "Theme" alone is not used as a label there, since
+it could mean either the colors or the faces.
+
+Under Advanced there is an app typeface (titles, summaries, key points)
 and a content typeface (the article's HTML). Besides the faces macOS ships,
 both lists offer EB Garamond and Courier Prime, which ship inside DPUI
 (`BundledFont`) and are registered at launch in `RSSReaderApp.init`.
