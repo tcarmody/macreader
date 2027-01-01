@@ -206,7 +206,7 @@ struct OutlinedArticle<Page: View>: View {
         }
     }
 
-    private static let outlineID = "article-outline"
+    private static var outlineID: String { "article-outline" }
 
     private static func anchorID(_ index: Int) -> String { "outline-\(index)" }
 
