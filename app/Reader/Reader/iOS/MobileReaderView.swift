@@ -34,6 +34,7 @@ struct MobileReaderView: View {
     }
 
     private func reader(_ detail: ArticleDetail) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 header(detail)
@@ -42,7 +43,12 @@ struct MobileReaderView: View {
                                       text: detail.summaryFull ?? detail.summaryShort,
                                       keyPoints: detail.keyPoints ?? [],
                                       readTime: detail.estimatedReadTime,
-                                      theme: theme)
+                                      theme: theme,
+                                      // Without this the reader is left far
+                                      // down the article, on a part of the
+                                      // page the web view has not drawn yet.
+                                      onCollapse: { withAnimation { proxy.scrollTo("summary", anchor: .top) } })
+                        .id("summary")
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,
                                         isDisabled: summarizingID != nil,
@@ -61,6 +67,7 @@ struct MobileReaderView: View {
             .padding(Spacing.large)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
         }
         .id(detail.id)
         // The headline scrolls under the bar. The default soft edge leaves it

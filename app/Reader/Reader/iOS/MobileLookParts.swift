@@ -4,6 +4,10 @@ import DPUI
 
 /// A list row's headline in the type theme's face, sized with Dynamic Type.
 /// With no theme (Advanced typefaces) it is the system headline, as before.
+///
+/// The theme fonts here are already at a size scaled for Dynamic Type
+/// (`@ScaledMetric`), and a bundled face scales itself a second time, so each
+/// is pinned with `themeSized()`.
 struct MobileRowHeadlineFont: ViewModifier {
     let theme: TypeTheme?
     let isRead: Bool
@@ -13,9 +17,18 @@ struct MobileRowHeadlineFont: ViewModifier {
         if let theme {
             content.font(theme.headlineFont(size: size, read: isRead)
                 .weight(theme.rowHeadlineWeight(isRead: isRead)))
+                .themeSized()
         } else {
             content.font(.headline).fontWeight(isRead ? .regular : .semibold)
         }
+    }
+}
+
+extension View {
+    /// For text whose font size was already scaled by `@ScaledMetric`: stops
+    /// a custom font from scaling with Dynamic Type once more.
+    func themeSized() -> some View {
+        dynamicTypeSize(.large)
     }
 }
 
@@ -26,7 +39,7 @@ struct MobileTitleFont: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if let theme {
-            content.font(theme.headlineFont(size: size))
+            content.font(theme.headlineFont(size: size)).themeSized()
         } else {
             content.font(.title2.bold())
         }
@@ -67,8 +80,11 @@ struct MobileBriefingLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text(briefing.day)
-                .font(theme?.headlineFont(size: daySize) ?? .title3.bold())
+            if let theme {
+                Text(briefing.day).font(theme.headlineFont(size: daySize)).themeSized()
+            } else {
+                Text(briefing.day).font(.title3.bold())
+            }
             Text([briefing.count, briefing.topics].compactMap { $0 }.joined(separator: " \u{00B7} "))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

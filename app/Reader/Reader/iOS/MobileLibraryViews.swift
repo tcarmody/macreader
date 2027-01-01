@@ -177,6 +177,7 @@ struct MobileLibraryReaderView: View {
     }
 
     private func reader(_ detail: LibraryItemDetail, item: ReaderItem) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
@@ -193,7 +194,9 @@ struct MobileLibraryReaderView: View {
                                       text: item.summaryFull ?? item.summaryShort,
                                       keyPoints: item.keyPoints,
                                       readTime: item.readTime,
-                                      theme: theme)
+                                      theme: theme,
+                                      onCollapse: { withAnimation { proxy.scrollTo("summary", anchor: .top) } })
+                        .id("summary")
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,
                                         isDisabled: summarizingID != nil,
@@ -210,6 +213,7 @@ struct MobileLibraryReaderView: View {
             .padding(Spacing.large)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
         }
         .id(detail.id)
         .scrollEdgeEffectStyle(.hard, for: .top)

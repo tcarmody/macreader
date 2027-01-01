@@ -50,6 +50,9 @@ struct MobileSummaryCard: View {
     let keyPoints: [String]
     var readTime: String? = nil
     let theme: ArticleTheme
+    /// Called after Show Less, so the screen can bring the panel back into
+    /// view: the text below it has just moved up by the summary's height.
+    var onCollapse: (() -> Void)? = nil
 
     @State private var showsAll = false
 
@@ -111,9 +114,11 @@ struct MobileSummaryCard: View {
             if hasMore {
                 Button(showsAll ? "Show Less" : "Full Summary") {
                     withAnimation { showsAll.toggle() }
+                    if !showsAll { onCollapse?() }
                 }
                 .font(.callout)
-                .tint(theme.palette.accentColor)
+                // The panel's text color would otherwise win over a tint.
+                .foregroundStyle(theme.palette.accentColor)
             }
         }
         .foregroundStyle(theme.palette.textColor)
@@ -146,6 +151,8 @@ struct MobileSummaryPrompt: View {
             } else {
                 Button("Generate Summary", action: generate)
                     .disabled(isDisabled)
+                    // The panel's text color would otherwise win over a tint.
+                    .foregroundStyle(isDisabled ? theme.palette.secondaryTextColor : theme.palette.accentColor)
             }
             Spacer(minLength: 0)
         }

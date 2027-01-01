@@ -196,8 +196,12 @@ struct MobileArticleRow: View {
     /// Nil under Advanced typefaces: the system headline.
     var headlineTheme: TypeTheme? = nil
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// No picture in the compact list, nor at the accessibility text sizes,
+    /// where it would leave the headline a few letters per line.
     private var pictureURL: URL? {
-        density == .compact ? nil : article.featuredImageURL
+        density == .compact || dynamicTypeSize.isAccessibilitySize ? nil : article.featuredImageURL
     }
 
     var body: some View {
