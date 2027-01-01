@@ -607,9 +607,104 @@
   @apply bg-muted-foreground/50;
 }
 
+/* Typefaces. A type theme (src/lib/type-themes.ts) pairs a headline face
+   with an article-text face; labels, summaries and controls stay in the
+   system font. :root is Front Page, the default: Libre Franklin extra bold
+   over Newsreader. Each other theme overrides the variables it changes. */
+:root {
+  --font-headline: 'Libre Franklin Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: 'Newsreader Variable', 'New York', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 800;
+  --headline-weight-read: 600;
+  --headline-tracking: -0.01em;
+  --headline-scale: 1;
+  --reading-size: 1.1875rem;
+}
+
+.type-bulletin {
+  --font-headline: 'Schibsted Grotesk Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: 'Literata Variable', Charter, Georgia, serif;
+  --headline-weight: 600;
+  --headline-weight-read: 400;
+  --headline-tracking: -0.015em;
+  --reading-size: 1.0625rem;
+}
+
+.type-wire {
+  --font-headline: 'Schibsted Grotesk Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --font-reading: Charter, 'Bitstream Charter', 'Charis SIL', Georgia, serif;
+  --headline-tracking: -0.02em;
+  --reading-size: 1.0625rem;
+}
+
+.type-standard {
+  --font-headline: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --font-reading: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 700;
+  --headline-weight-read: 400;
+  --headline-tracking: -0.005em;
+  --headline-scale: 1.03;
+  --reading-size: 1.125rem;
+}
+
+.type-metro {
+  --font-headline: system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  --font-reading: Avenir, 'Avenir Next', system-ui, 'Helvetica Neue', sans-serif;
+  --headline-tracking: -0.02em;
+  --reading-size: 1.0625rem;
+}
+
+.type-paperback {
+  --font-headline: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --font-reading: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --headline-weight: 600;
+  --headline-weight-read: 400;
+  --headline-tracking: 0;
+  --headline-scale: 1.16;
+  --reading-size: 1.3125rem;
+}
+
+.headline {
+  font-family: var(--font-headline);
+  font-weight: var(--headline-weight);
+  font-size: calc(1em * var(--headline-scale));
+  letter-spacing: var(--headline-tracking);
+}
+
+.headline.headline-read {
+  font-weight: var(--headline-weight-read);
+}
+
+/* A list row's headline is small and repeated down the column, so it sits a
+   step lighter than an article's title. */
+.headline.headline-row {
+  font-weight: min(var(--headline-weight), 700);
+}
+
+.headline.headline-row.headline-read {
+  font-weight: min(var(--headline-weight-read), 500);
+}
+
 /* Article content styling */
 .article-content {
-  @apply prose prose-slate dark:prose-invert max-w-none;
+  @apply prose prose-slate dark:prose-invert max-w-none font-reading;
+  font-size: var(--reading-size);
+  line-height: 1.6;
+}
+
+.article-content h1,
+.article-content h2,
+.article-content h3,
+.article-content h4 {
+  font-family: var(--font-headline);
+  /* Headings inside the text sit below the real headline. */
+  font-weight: min(var(--headline-weight), 700);
+  letter-spacing: var(--headline-tracking);
+}
+
+.article-content pre,
+.article-content code {
+  font-size: 0.8em;
 }
 
 .article-content img {

@@ -37,6 +37,8 @@ struct HTMLContentView: NSViewRepresentable {
     var fontSize: CGFloat = 14
     var lineHeight: CGFloat = 1.6
     var fontFamily: String = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    /// The type theme whose headline face the article's headings use.
+    var headlineTheme: TypeTheme? = nil
     var theme: ArticleTheme = .auto
     var accessibilityContrast: Bool = false
     var reduceTransparency: Bool = false
@@ -88,7 +90,7 @@ struct HTMLContentView: NSViewRepresentable {
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
-                \(ReaderHTML.styles(fontFamily: fontFamily, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
+                \(ReaderHTML.styles(fontFamily: fontFamily, headlineTheme: headlineTheme, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
             </style>
         </head>
         <body>

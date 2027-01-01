@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { useAppStore, applyTheme, applyDesignStyle } from '@/store/app-store'
 import type { DesignStyle } from '@/store/app-store'
+import { TYPE_THEMES } from '@/lib/type-themes'
 import { useStatus, useAuthStatus, useLogout, useArchiveArticles } from '@/hooks/use-queries'
 import { getLoginUrl } from '@/api/client'
 import type { ApiKeyConfig } from '@/types'
@@ -34,7 +35,7 @@ interface SettingsDialogProps {
 }
 
 export function SettingsDialog({ isOpen, onClose, restricted = false }: SettingsDialogProps) {
-  const { apiConfig, setApiConfig, theme, setTheme, designStyle, setDesignStyle, toggleReaderPreview } = useAppStore()
+  const { apiConfig, setApiConfig, theme, setTheme, designStyle, setDesignStyle, typeTheme, setTypeTheme, toggleReaderPreview } = useAppStore()
   const { data: status, refetch: refetchStatus, isLoading: statusLoading } = useStatus()
   const { data: authStatus } = useAuthStatus()
   const logoutMutation = useLogout()
@@ -460,6 +461,36 @@ export function SettingsDialog({ isOpen, onClose, restricted = false }: Settings
                     >
                       <span className="text-sm font-medium">{style.name}</span>
                       <span className="text-xs text-muted-foreground">{style.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Type theme: headline and article-text faces */}
+              <div>
+                <label className="block text-sm font-medium mb-1">Typefaces</label>
+                <p className="text-xs text-muted-foreground mb-3">
+                  For headlines and article text. Everything else stays in the system font.
+                </p>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Typefaces">
+                  {TYPE_THEMES.map((t) => (
+                    <button
+                      key={t.id}
+                      role="radio"
+                      aria-checked={typeTheme === t.id}
+                      onClick={() => setTypeTheme(t.id)}
+                      className={cn(
+                        `type-${t.id}`,
+                        "flex flex-col items-start p-3 rounded-lg border transition-colors text-left",
+                        typeTheme === t.id
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50"
+                      )}
+                    >
+                      <span className="text-base leading-6"><span className="headline">{t.name}</span></span>
+                      <span className="text-xs text-muted-foreground">{t.desc}</span>
                     </button>
                   ))}
                 </div>

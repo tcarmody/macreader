@@ -303,6 +303,12 @@ struct AppSettings: Codable, Sendable {
     var listDensity: ListDensity = .comfortable
     var appTypeface: AppTypeface = .system
     var contentTypeface: ContentTypeface = .system
+    /// The pairing of headline and article-text faces (DPUI).
+    var typeTheme: TypeTheme = .default
+    /// The Typefaces setting's "Advanced" choice: `appTypeface` and
+    /// `contentTypeface` apply in place of the type theme. Off, the theme
+    /// sets every face and those two are kept but unused.
+    var customTypefaces: Bool = false
     var articleTheme: ArticleTheme = .auto
 
     // Reader mode settings (client-side only, defaults to larger/more relaxed)
@@ -335,6 +341,8 @@ struct AppSettings: Codable, Sendable {
         listDensity: .comfortable,
         appTypeface: .system,
         contentTypeface: .system,
+        typeTheme: .default,
+        customTypefaces: false,
         articleTheme: .auto,
         readerModeFontSize: .large,
         readerModeLineSpacing: .relaxed
@@ -342,6 +350,30 @@ struct AppSettings: Codable, Sendable {
 }
 
 extension AppSettings {
+    /// The CSS font-family list for article text: the type theme's, or the
+    /// content typeface under Advanced.
+    var articleTextCSSFontFamily: String {
+        customTypefaces ? contentTypeface.cssFontFamily : typeTheme.textCSSFontFamily
+    }
+
+    /// How much larger than the chosen size article text is set, so the
+    /// theme's face reads at the size of the system one.
+    var articleTextScale: CGFloat {
+        customTypefaces ? 1 : typeTheme.textScale
+    }
+
+    /// The theme whose headline face titles and headings use; nil under
+    /// Advanced, where they follow the app typeface as they did before themes.
+    var headlineTheme: TypeTheme? {
+        customTypefaces ? nil : typeTheme
+    }
+
+    /// The face for summaries and key points: the system font with a type
+    /// theme, the app typeface under Advanced.
+    var effectiveAppTypeface: AppTypeface {
+        customTypefaces ? appTypeface : .system
+    }
+
     /// These settings with the server-side fields taken from `server`.
     ///
     /// The API only knows the fields in `CodingKeys`, so a decoded response

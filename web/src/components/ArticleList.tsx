@@ -37,7 +37,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useToast } from '@/components/ui/toast'
 import { useAppStore } from '@/store/app-store'
-import { useMarkArticleRead, useMarkAllRead } from '@/hooks/use-queries'
+import { useMarkArticleRead, useMarkAllRead, useFeeds, useTopics, useAuthStatus } from '@/hooks/use-queries'
+import { briefing } from '@/lib/briefing'
 import { useArticleList } from '@/hooks/use-article-list'
 import { nextUnread, type StoryThread } from '@/lib/article-list'
 import type { Article, SortBy, GroupBy } from '@/types'
@@ -95,6 +96,13 @@ export function ArticleList({ onAddFeed }: ArticleListProps = {}) {
     isLoadingMore,
     loadMore,
   } = useArticleList()
+
+  // The briefing line: the day, what is unread, what it is mostly about.
+  // Topics are admin-only, so readers get the line without them.
+  const { data: feeds = [] } = useFeeds()
+  const { data: authStatus } = useAuthStatus()
+  const { data: topics } = useTopics(authStatus?.is_admin ?? false)
+  const today = briefing(feeds, topics ?? [])
 
   // Show first-time toast when Group By Topic is used
   useEffect(() => {
@@ -280,6 +288,16 @@ export function ArticleList({ onAddFeed }: ArticleListProps = {}) {
         </div>
       </div>
 
+      {/* Briefing line */}
+      {!isSearching && feeds.length > 0 && (
+        <div className="px-3 py-2 border-b border-border">
+          <p className="text-[15px] leading-5"><span className="headline">{today.day}</span></p>
+          <p className="text-xs text-muted-foreground tabular-nums line-clamp-2">
+            {[today.count, today.topics].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      )}
+
       {/* Article List */}
       <ScrollArea className="flex-1">
         {totalCount === 0 ? (
@@ -346,7 +364,7 @@ export function ArticleList({ onAddFeed }: ArticleListProps = {}) {
                     onSelect={() => handleSelectArticle(article)}
                     onToggleThread={thread ? () => toggleStory(thread.storyId) : undefined}
                     searchQuery={isSearching ? searchQuery : undefined}
-                    showImage={!isSearching && selectedFilter === 'featured'}
+                    showImage={!isSearching}
                   />
                 ))}
               </section>
@@ -451,11 +469,13 @@ function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread
           <span className="flex items-baseline gap-2">
             <span className={cn(
               'flex-1 min-w-0 text-sm leading-5 line-clamp-2',
-              article.is_read ? 'text-muted-foreground' : 'font-semibold'
+              article.is_read && 'text-muted-foreground'
             )}>
-              {searchQuery ? (
-                <HighlightedText text={article.title} query={searchQuery} />
-              ) : article.title}
+              <span className={cn('headline headline-row', article.is_read && 'headline-read')}>
+                {searchQuery ? (
+                  <HighlightedText text={article.title} query={searchQuery} />
+                ) : article.title}
+              </span>
             </span>
             <time
               dateTime={article.published_at}

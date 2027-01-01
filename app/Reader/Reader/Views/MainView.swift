@@ -30,6 +30,10 @@ struct MainView: View {
             }
             .themedSurface(.list, theme: appState.settings.articleTheme)
             .fontPane(.list)
+            // Wide enough by default for a row's headline beside its picture
+            // (ReaderRow.minimumWidthForFullRow); it can still be dragged
+            // narrower, where the row restacks.
+            .navigationSplitViewColumnWidth(min: 200, ideal: 340, max: 560)
             // Keeps the sidebar and list widths you drag to across launches.
             .rememberSplitLayout("DataPoints.main")
         } detail: {

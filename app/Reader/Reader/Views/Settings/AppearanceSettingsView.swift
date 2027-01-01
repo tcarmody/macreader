@@ -9,61 +9,86 @@ struct AppearanceSettingsView: View {
     @Binding var listDensity: ListDensity
     @Binding var appTypeface: AppTypeface
     @Binding var contentTypeface: ContentTypeface
+    @Binding var typeTheme: TypeTheme
+    @Binding var customTypefaces: Bool
     @Binding var articleTheme: ArticleTheme
     @Binding var readerModeFontSize: ArticleFontSize
     @Binding var readerModeLineSpacing: ArticleLineSpacing
 
+    /// The Typefaces picker's selection: a type theme, or nil for Advanced.
+    private var typeChoice: Binding<TypeTheme?> {
+        Binding(
+            get: { customTypefaces ? nil : typeTheme },
+            set: { choice in
+                if let choice { typeTheme = choice }
+                customTypefaces = choice == nil
+            })
+    }
+
     var body: some View {
         Form {
             Section {
-                // Theme picker with visual previews
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Theme")
-                        .font(.headline)
+                preview
+            }
 
-                    LazyVGrid(columns: [
-                        GridItem(.flexible()),
-                        GridItem(.flexible()),
-                        GridItem(.flexible())
-                    ], spacing: 12) {
-                        ForEach(ArticleTheme.allCases, id: \.self) { theme in
-                            ThemePreviewButton(
-                                theme: theme,
-                                isSelected: articleTheme == theme,
-                                action: { articleTheme = theme }
-                            )
-                        }
+            Section {
+                LazyVGrid(columns: [
+                    GridItem(.flexible()),
+                    GridItem(.flexible()),
+                    GridItem(.flexible()),
+                    GridItem(.flexible())
+                ], spacing: 12) {
+                    ForEach(ArticleTheme.allCases, id: \.self) { theme in
+                        ThemePreviewButton(
+                            theme: theme,
+                            isSelected: articleTheme == theme,
+                            action: { articleTheme = theme }
+                        )
                     }
                 }
                 .padding(.vertical, 4)
 
-                Text(articleTheme.description)
+                Text("\(articleTheme.description). Colors the article list and the article, not the window.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
-                Text("Theme")
+                Text("Colors")
             }
 
             Section {
-                Picker("App typeface", selection: $appTypeface) {
-                    ForEach(AppTypeface.allCases, id: \.self) { typeface in
-                        Text(typeface.label)
-                            .font(typeface.font(size: 13))
-                            .tag(typeface)
+                Picker("Typefaces", selection: typeChoice) {
+                    ForEach(TypeTheme.allCases) { theme in
+                        Text(theme.label).tag(TypeTheme?.some(theme))
                     }
+                    Divider()
+                    Text("Advanced").tag(TypeTheme?.none)
                 }
 
-                Picker("Content typeface", selection: $contentTypeface) {
-                    ForEach(ContentTypeface.allCases, id: \.self) { typeface in
-                        Text(typeface.label).tag(typeface)
+                if customTypefaces {
+                    Picker("App typeface", selection: $appTypeface) {
+                        ForEach(AppTypeface.allCases, id: \.self) { typeface in
+                            Text(typeface.label)
+                                .font(typeface.font(size: 13))
+                                .tag(typeface)
+                        }
                     }
-                }
 
-                Text("App typeface is used for titles, summaries, and key points. Content typeface is used for the original HTML article content.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Picker("Content typeface", selection: $contentTypeface) {
+                        ForEach(ContentTypeface.allCases, id: \.self) { typeface in
+                            Text(typeface.label).tag(typeface)
+                        }
+                    }
+
+                    Text("App typeface is used for titles, summaries, and key points. Content typeface is used for the original HTML article content.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(typeTheme.description). Summaries and labels use the system font.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } header: {
-                Text("Typeface")
+                Text("Typefaces")
             }
 
             Section {
@@ -79,7 +104,7 @@ struct AppearanceSettingsView: View {
                     }
                 }
             } header: {
-                Text("Size & Spacing")
+                Text("Article Text")
             }
 
             Section {
@@ -115,25 +140,38 @@ struct AppearanceSettingsView: View {
             } header: {
                 Text("Article List")
             }
-
-            Section {
-                // Preview of current settings
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Sample Article Title")
-                        .font(appTypeface.font(size: articleFontSize.titleFontSize, weight: .bold))
-
-                    Text("This is a preview of how article content will appear with your current font and spacing settings.")
-                        .font(appTypeface.font(size: articleFontSize.bodyFontSize))
-                        .lineSpacing(articleFontSize.bodyFontSize * (articleLineSpacing.multiplier - 1))
-                }
-                .padding()
-                .background(Color.secondary.opacity(0.1))
-                .cornerRadius(8)
-            } header: {
-                Text("Preview")
-            }
         }
         .formStyle(.grouped)
+    }
+
+    /// A sample row title and article opening in the chosen colors, faces,
+    /// size and spacing. First in the pane, so a change below shows at once.
+    private var preview: some View {
+        // Under Advanced the content typeface is a CSS list with no SwiftUI
+        // font to show, so the sample text follows the app typeface.
+        let bodyFace: Font = customTypefaces
+            ? appTypeface.font(size: articleFontSize.bodyFontSize)
+            : typeTheme.previewTextFont(size: articleFontSize.bodyFontSize * typeTheme.textScale)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Chipmakers race to secure packaging capacity")
+                .font(customTypefaces
+                      ? appTypeface.font(size: articleFontSize.titleFontSize, weight: .bold)
+                      : typeTheme.headlineFont(size: articleFontSize.titleFontSize))
+                .foregroundStyle(articleTheme.textColor)
+            Text("Ars Technica · 38 minutes ago")
+                .font(.caption)
+                .foregroundStyle(articleTheme.secondaryTextColor)
+            Text("Demand for advanced packaging has outrun supply for two years, and the largest buyers are now signing contracts that run to the end of the decade.")
+                .font(bodyFace)
+                .lineSpacing(articleFontSize.bodyFontSize * (articleLineSpacing.multiplier - 1))
+                .foregroundStyle(articleTheme.textColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(articleTheme.backgroundColor, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator, lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Preview of the chosen colors and typefaces")
     }
 
     private var listDensityDescription: String {
@@ -148,6 +186,19 @@ struct AppearanceSettingsView: View {
     }
 }
 
+
+private extension TypeTheme {
+    /// The theme's article-text face as a SwiftUI font, for the preview.
+    /// (The reader itself sets article text in a web view, from CSS.)
+    func previewTextFont(size: CGFloat) -> Font {
+        if let face = textFace { return Font.custom(face.family, size: size).weight(.regular) }
+        switch self {
+        case .wire: return .custom("Charter", size: size)
+        case .metro: return .custom("Avenir", size: size)
+        default: return .system(size: size, design: .serif)
+        }
+    }
+}
 
 // MARK: - Theme Preview Button
 

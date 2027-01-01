@@ -55,8 +55,8 @@ export function ArticleCard({
         </div>
       </div>
 
-      <h3 className={cn('text-base sm:text-lg leading-snug', !article.is_read ? 'font-semibold' : 'font-medium')}>
-        {article.title}
+      <h3 className="text-base sm:text-lg leading-snug">
+        <span className={cn('headline', article.is_read && 'headline-read')}>{article.title}</span>
         <SourceTag name={article.feed_name} variant="caps" className="ml-2 align-middle" />
       </h3>
 
@@ -103,7 +103,7 @@ export function LibraryCard({
         </div>
       </div>
 
-      <h3 className="text-base sm:text-lg font-medium leading-snug line-clamp-2">{item.title}</h3>
+      <h3 className="text-base sm:text-lg leading-snug line-clamp-2"><span className="headline">{item.title}</span></h3>
 
       {item.summary_short && (
         <p className="mt-1.5 text-sm text-muted-foreground line-clamp-2 leading-relaxed">

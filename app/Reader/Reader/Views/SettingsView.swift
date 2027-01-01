@@ -21,6 +21,8 @@ struct SettingsView: View {
     @State private var listDensity: ListDensity = .comfortable
     @State private var appTypeface: AppTypeface = .system
     @State private var contentTypeface: ContentTypeface = .system
+    @State private var typeTheme: TypeTheme = .default
+    @State private var customTypefaces = false
     @State private var articleTheme: ArticleTheme = .auto
 
     // Reader mode settings
@@ -57,6 +59,8 @@ struct SettingsView: View {
                 listDensity: listDensity,
                 appTypeface: appTypeface,
                 contentTypeface: contentTypeface,
+                typeTheme: typeTheme,
+                customTypefaces: customTypefaces,
                 articleTheme: articleTheme,
                 readerModeFontSize: readerModeFontSize,
                 readerModeLineSpacing: readerModeLineSpacing,
@@ -91,6 +95,8 @@ struct SettingsView: View {
                 listDensity: $listDensity,
                 appTypeface: $appTypeface,
                 contentTypeface: $contentTypeface,
+                typeTheme: $typeTheme,
+                customTypefaces: $customTypefaces,
                 articleTheme: $articleTheme,
                 readerModeFontSize: $readerModeFontSize,
                 readerModeLineSpacing: $readerModeLineSpacing
@@ -130,6 +136,8 @@ struct SettingsView: View {
         listDensity = appState.settings.listDensity
         appTypeface = appState.settings.appTypeface
         contentTypeface = appState.settings.contentTypeface
+        typeTheme = appState.settings.typeTheme
+        customTypefaces = appState.settings.customTypefaces
         articleTheme = appState.settings.articleTheme
         readerModeFontSize = appState.settings.readerModeFontSize
         readerModeLineSpacing = appState.settings.readerModeLineSpacing
@@ -155,6 +163,8 @@ struct SettingsView: View {
         newSettings.listDensity = listDensity
         newSettings.appTypeface = appTypeface
         newSettings.contentTypeface = contentTypeface
+        newSettings.typeTheme = typeTheme
+        newSettings.customTypefaces = customTypefaces
         newSettings.articleTheme = articleTheme
         newSettings.readerModeFontSize = readerModeFontSize
         newSettings.readerModeLineSpacing = readerModeLineSpacing
@@ -180,6 +190,8 @@ extension View {
         listDensity: ListDensity,
         appTypeface: AppTypeface,
         contentTypeface: ContentTypeface,
+        typeTheme: TypeTheme,
+        customTypefaces: Bool,
         articleTheme: ArticleTheme,
         readerModeFontSize: ArticleFontSize,
         readerModeLineSpacing: ArticleLineSpacing,
@@ -196,6 +208,8 @@ extension View {
             .onChange(of: listDensity) { _, _ in saveSettings() }
             .onChange(of: appTypeface) { _, _ in saveSettings() }
             .onChange(of: contentTypeface) { _, _ in saveSettings() }
+            .onChange(of: typeTheme) { _, _ in saveSettings() }
+            .onChange(of: customTypefaces) { _, _ in saveSettings() }
             .onChange(of: articleTheme) { _, _ in saveSettings() }
             .onChange(of: readerModeFontSize) { _, _ in saveSettings() }
             .onChange(of: readerModeLineSpacing) { _, _ in saveSettings() }

@@ -97,7 +97,7 @@ struct ReaderItem: Identifiable {
     /// reader as HTML, while preserving literal text and paragraph breaks.
     var renderedContent: String {
         let text = content ?? ""
-        guard !isHTML else { return text }
+        guard !isHTML else { return ReaderHTML.removingRepeatedTitle(from: text, title: title) }
         let escaped = text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
@@ -108,4 +108,14 @@ struct ReaderItem: Identifiable {
         [title, summaryFull ?? summaryShort, source, url?.absoluteString]
             .compactMap { $0 }.joined(separator: "\n\n")
     }
+}
+
+extension ReaderItem {
+    /// Whether there is anything generated to open the article with.
+    var hasGlance: Bool {
+        !(summaryShort ?? "").isEmpty || !keyPoints.isEmpty
+    }
+
+    /// The key points the "At a glance" panel shows: the first three.
+    var glancePoints: [String] { Array(keyPoints.prefix(3)) }
 }

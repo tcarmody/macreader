@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tcarmody/datapoints-common",
       "state" : {
-        "revision" : "22e4502aff7d2b9874ca2d923996c2e57a60923a",
-        "version" : "0.8.0"
+        "revision" : "77647bc4742a8eacbd75ea2dd1f1d401a30a204d",
+        "version" : "0.8.5"
       }
     }
   ],

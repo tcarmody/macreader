@@ -21,6 +21,8 @@ extension AppState {
         UserDefaults.standard.set(settings.notificationsEnabled, forKey: "notificationsEnabled")
         UserDefaults.standard.set(settings.appTypeface.rawValue, forKey: "appTypeface")
         UserDefaults.standard.set(settings.contentTypeface.rawValue, forKey: "contentTypeface")
+        UserDefaults.standard.set(settings.typeTheme.rawValue, forKey: "typeTheme")
+        UserDefaults.standard.set(settings.customTypefaces, forKey: "customTypefaces")
         UserDefaults.standard.set(settings.articleTheme.rawValue, forKey: "articleTheme")
         UserDefaults.standard.set(settings.hideDuplicates, forKey: "hideDuplicates")
         UserDefaults.standard.set(settings.autoArchiveEnabled, forKey: "autoArchiveEnabled")
@@ -64,6 +66,11 @@ extension AppState {
            let contentTypeface = ContentTypeface(rawValue: contentTypefaceRaw) {
             settings.contentTypeface = contentTypeface
         }
+        settings.typeTheme = UserDefaults.standard.string(forKey: "typeTheme")
+            .flatMap(TypeTheme.init(rawValue:)) ?? .default
+        // Off unless chosen: typefaces saved before type themes are kept,
+        // and apply again when Advanced is picked.
+        settings.customTypefaces = UserDefaults.standard.bool(forKey: "customTypefaces")
         if let articleThemeRaw = UserDefaults.standard.string(forKey: "articleTheme"),
            let articleTheme = ArticleTheme(rawValue: articleThemeRaw) {
             settings.articleTheme = articleTheme

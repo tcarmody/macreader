@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { FilterType, GroupBy, SortBy, ApiKeyConfig } from '@/types'
+import { DEFAULT_TYPE_THEME } from '@/lib/type-themes'
+import type { TypeTheme } from '@/lib/type-themes'
 
 export type DesignStyle = 'default' | 'warm' | 'soft' | 'sharp' | 'compact' | 'teal' | 'high-contrast' | 'sepia' | 'mono'
 
@@ -12,6 +14,7 @@ interface AppState {
   sidebarCollapsed: boolean
   theme: 'light' | 'dark' | 'system'
   designStyle: DesignStyle
+  typeTheme: TypeTheme
 
   // Onboarding State
   hasCompletedInitialSetup: boolean
@@ -85,6 +88,7 @@ interface AppState {
   setApiConfig: (config: ApiKeyConfig) => void
   clearApiKeys: () => void
   setDesignStyle: (style: DesignStyle) => void
+  setTypeTheme: (theme: TypeTheme) => void
   markFeatureUsed: (feature: keyof AppState['featureUsage']) => void
   markToastShown: (toastId: string) => void
   hasShownToast: (toastId: string) => boolean
@@ -100,6 +104,7 @@ export const useAppStore = create<AppState>()(
       sidebarCollapsed: false,
       theme: 'system',
       designStyle: 'default',
+      typeTheme: DEFAULT_TYPE_THEME,
 
       // Initial Onboarding State
       hasCompletedInitialSetup: false,
@@ -203,6 +208,7 @@ export const useAppStore = create<AppState>()(
         set({ apiConfig: newConfig })
       },
       setDesignStyle: (style) => set({ designStyle: style }),
+      setTypeTheme: (theme) => set({ typeTheme: theme }),
       markFeatureUsed: (feature) => set((state) => ({
         featureUsage: {
           ...state.featureUsage,
@@ -233,6 +239,7 @@ export const useAppStore = create<AppState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         theme: state.theme,
         designStyle: state.designStyle,
+        typeTheme: state.typeTheme,
         hasCompletedInitialSetup: state.hasCompletedInitialSetup,
         selectedFilter: state.selectedFilter,
         currentView: state.currentView,

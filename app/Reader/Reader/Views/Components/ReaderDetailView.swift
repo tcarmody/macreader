@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import DPUI
 
 /// Shared reader; origin changes capabilities, never the reading layout.
 struct ReaderDetailView: View {
@@ -165,9 +166,16 @@ struct ReaderDetailView: View {
         switch tab {
         case .article:
             if let content = item.content, !content.isEmpty {
+                if item.hasGlance {
+                    ReaderGlancePanel(item: item, fontSize: fontSize, lineSpacing: lineSpacing,
+                                      showsSummaryLink: !appState.inspectorVisible,
+                                      onShowSummary: { activeTab = .ai })
+                }
                 HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
-                    fontSize: fontSize.bodyFontSize, lineHeight: lineSpacing.multiplier,
-                    fontFamily: appState.settings.contentTypeface.cssFontFamily, theme: theme,
+                    fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
+                    lineHeight: lineSpacing.multiplier,
+                    fontFamily: appState.settings.articleTextCSSFontFamily,
+                    headlineTheme: appState.settings.headlineTheme, theme: theme,
                     accessibilityContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast,
                     reduceTransparency: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
                     onSelectionChange: { text in
@@ -193,17 +201,25 @@ struct ReaderDetailView: View {
                 }
             }
         case .ai:
+            // The way back from the At a glance panel's "Full Summary" link.
+            // Not in the inspector, where the article is already beside it.
+            if activeTab == .ai, !appState.inspectorVisible, !(item.content?.isEmpty ?? true) {
+                Button("Back to Article") { activeTab = .article }
+                    .buttonStyle(.link)
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ReaderSummarySection(item: item, fontSize: fontSize, lineSpacing: lineSpacing,
                                  isSummarizing: isSummarizing, onGenerate: summarize)
         case .related:
             ArticleRelatedLinksSection(relatedLinks: item.relatedLinks, fontSize: fontSize,
-                lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface,
+                lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface,
                 isLoadingRelated: isFindingRelated, relatedLinksError: item.relatedLinksError,
                 onFindRelated: findRelated)
         case .chat:
             if item.summaryFull != nil {
                 ArticleChatSection(articleId: item.itemID, headerLabel: "Ask", fontSize: fontSize,
-                    lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface,
+                    lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface,
                     isExpanded: .constant(true), hasChat: $hasChat)
             } else {
                 ContentUnavailableView {
@@ -494,10 +510,14 @@ private struct ReaderHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(item.source, systemImage: item.sourceSymbol)
-                .font(.subheadline).foregroundStyle(appState.settings.articleTheme.secondaryTextColor)
+            // The source as a kicker over the headline.
+            Text(item.source.uppercased())
+                .font(.caption.weight(.semibold)).tracking(0.8)
+                .foregroundStyle(appState.settings.articleTheme.accentColor)
+                .accessibilityLabel(item.source)
             Text(item.title)
-                .font(appState.settings.appTypeface.font(size: fontSize.titleFontSize, weight: .bold))
+                .font(appState.settings.headlineTheme?.headlineFont(size: fontSize.titleFontSize)
+                      ?? appState.settings.appTypeface.font(size: fontSize.titleFontSize, weight: .bold))
                 .textSelection(.enabled).accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { metadata }
@@ -517,6 +537,70 @@ private struct ReaderHeader: View {
     }
 }
 
+/// "At a glance": the generated one-line summary and the first key points,
+/// opening the article. A quiet panel, not a card with actions; the full
+/// summary stays in its own section.
+private struct ReaderGlancePanel: View {
+    let item: ReaderItem
+    let fontSize: ArticleFontSize
+    let lineSpacing: ArticleLineSpacing
+    let showsSummaryLink: Bool
+    let onShowSummary: () -> Void
+    @EnvironmentObject private var appState: AppState
+
+    private var theme: ArticleTheme { appState.settings.articleTheme }
+    private var face: AppTypeface { appState.settings.effectiveAppTypeface }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("AT A GLANCE")
+                    .font(.caption.weight(.semibold)).tracking(0.8)
+                    .accessibilityLabel("At a glance")
+                    .accessibilityAddTraits(.isHeader)
+                Text("Generated")
+                    .font(.caption)
+                    .foregroundStyle(theme.secondaryTextColor)
+                Spacer(minLength: 8)
+                if let readTime = item.readTime {
+                    Text(readTime).font(.caption).foregroundStyle(theme.secondaryTextColor)
+                }
+            }
+            if let line = item.summaryShort, !line.isEmpty {
+                Text(line.smartQuotes)
+                    .font(face.font(size: fontSize.bodyFontSize, weight: .medium))
+                    .lineSpacing(fontSize.bodyFontSize * 0.25)
+                    .textSelection(.enabled)
+            }
+            ForEach(item.glancePoints, id: \.self) { point in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\u{2022}").foregroundStyle(theme.secondaryTextColor).accessibilityHidden(true)
+                    Text(point.smartQuotes)
+                        .font(face.font(size: fontSize.bodyFontSize - 1))
+                        .lineSpacing((fontSize.bodyFontSize - 1) * 0.2)
+                        .textSelection(.enabled)
+                }
+            }
+            if showsSummaryLink, item.summaryFull != nil || item.keyPoints.count > item.glancePoints.count {
+                Button("Full Summary", action: onShowSummary)
+                    .buttonStyle(.link)
+                    .font(.callout)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(theme.chromeBackground, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .leading) {
+            // An accent rule down the leading edge; the heading says what
+            // the panel is, so the color carries no meaning of its own.
+            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8)
+                .fill(theme.accentColor)
+                .frame(width: 3)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct ReaderSummarySection: View {
     let item: ReaderItem
     let fontSize: ArticleFontSize
@@ -530,7 +614,7 @@ private struct ReaderSummarySection: View {
             if isSummarizing { ProgressView("Generating summary…") }
             if let summary = item.summaryFull ?? item.summaryShort {
                 Text(summary.smartQuotes)
-                    .font(appState.settings.appTypeface.font(size: fontSize.bodyFontSize))
+                    .font(appState.settings.effectiveAppTypeface.font(size: fontSize.bodyFontSize))
                     .lineSpacing(fontSize.bodyFontSize * (lineSpacing.multiplier - 1))
                     .textSelection(.enabled)
             }
@@ -539,7 +623,7 @@ private struct ReaderSummarySection: View {
             }
             if !item.keyPoints.isEmpty {
                 ReaderKeyPointsSection(keyPoints: item.keyPoints, fontSize: fontSize,
-                    lineSpacing: lineSpacing, appTypeface: appState.settings.appTypeface)
+                    lineSpacing: lineSpacing, appTypeface: appState.settings.effectiveAppTypeface)
             }
             if let url = item.url { Link(item.source, destination: url).font(.callout) }
         }.frame(maxWidth: .infinity, alignment: .leading)

@@ -14,6 +14,12 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        // Headlines and article text; everything else stays the system font.
+        // The faces come from the type theme (index.css, "Typefaces").
+        headline: ['var(--font-headline)'],
+        reading: ['var(--font-reading)'],
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

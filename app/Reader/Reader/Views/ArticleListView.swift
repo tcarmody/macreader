@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import DPUI
 
 /// Middle pane: article list with multi-select support
 struct ArticleListView: View {
@@ -13,6 +14,10 @@ struct ArticleListView: View {
         VStack(spacing: 0) {
             if appState.isSearchActive {
                 searchScopeBar
+                Divider()
+            } else if !appState.feeds.isEmpty {
+                BriefingBar(briefing: Briefing(feeds: appState.feeds, topics: appState.currentTopics),
+                            theme: appState.settings.headlineTheme)
                 Divider()
             }
 
@@ -611,6 +616,33 @@ struct FeatureIllustration: View {
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The briefing line above the list: the day in the headline face, then
+/// what is unread and what it is mostly about. Part of the list pane, not
+/// the toolbar, so it follows the pane's text size.
+struct BriefingBar: View {
+    let briefing: Briefing
+    /// Nil under Advanced typefaces: the system font.
+    let theme: TypeTheme?
+    @Environment(\.paneFontScale) private var scale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(briefing.day)
+                .font(theme?.headlineFont(size: 15 * scale)
+                      ?? .system(size: 15 * scale, weight: .bold))
+            Text([briefing.count, briefing.topics].compactMap { $0 }.joined(separator: " · "))
+                .paneFont(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(briefing.spoken)
     }
 }
 

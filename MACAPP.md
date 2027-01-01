@@ -180,10 +180,46 @@ sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
 pane. The reader's size is the font size setting, which the same
 commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
 
+## The briefing look
+
+Chosen Jan 2027 from mockups (a briefing structure with an editorial
+feel), inside the list and the reader only:
+
+- **Briefing line** above the article list (`BriefingBar`, `Briefing`):
+  the day in the headline face, then unread count, how many sources, and
+  the top three topics. Hidden during a search. It is part of the pane,
+  not the toolbar.
+- **Lead images** trail every row that has one (`featured_image`), at
+  comfortable and spacious density. Rows are still rows, never cards.
+- **Kicker**: the reader shows the source in small caps, in the theme's
+  accent, over the headline.
+- **At a glance** (`ReaderGlancePanel`) opens an article that has a
+  summary: the one-line summary, the first three key points, the read
+  time, a "Generated" badge, and a link to the full summary. No sparkle.
+
 ## Typefaces
 
-Settings > Appearance offers an app typeface (titles, summaries) and a
-content typeface (the article's HTML). Besides the faces macOS ships,
+A **type theme** (`TypeTheme` in DPUI, Settings > Appearance >
+Typefaces) pairs a headline face with an article-text face: Front Page
+(Libre Franklin over Newsreader, the default), Bulletin, Wire, Standard,
+Metro and Paperback. Headlines are list-row titles, the reader's title
+and headings inside an article. Everything else (summaries, labels,
+controls, window chrome) is untouched. The web app has the same six
+under the same ids (`web/src/lib/type-themes.ts`).
+
+The picker's last choice is **Advanced**. Only then do the app typeface
+and content typeface pickers show and apply (`AppSettings.customTypefaces`),
+and titles follow the app typeface as they did before themes. With a
+named theme those two saved choices are kept but unused, so a theme is
+never overridden by an older setting.
+
+Settings > Appearance opens with a preview in the chosen colors and
+faces, then Colors (the article themes), Typefaces, Article Text, Reader
+Mode and Article List. "Theme" alone is not used as a label there, since
+it could mean either the colors or the faces.
+
+Under Advanced there is an app typeface (titles, summaries, key points)
+and a content typeface (the article's HTML). Besides the faces macOS ships,
 both lists offer EB Garamond and Courier Prime, which ship inside DPUI
 (`BundledFont`) and are registered at launch in `RSSReaderApp.init`.
 The reader is a WKWebView in another process that can't see those, so
