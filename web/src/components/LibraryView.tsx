@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { removeRepeatedTitle } from '@/lib/article-content'
+import { ArticleBody } from '@/components/ArticleBody'
 import { formatDate, getDomain } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -605,9 +606,9 @@ export function LibraryItemDetail() {
 
           {/* Content */}
           {item.content ? (
-            <div
+            <ArticleBody
               className="article-content prose prose-slate dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: removeRepeatedTitle(item.content, item.title) }}
+              html={removeRepeatedTitle(item.content, item.title)}
             />
           ) : (
             <div className="text-center py-12 text-muted-foreground">

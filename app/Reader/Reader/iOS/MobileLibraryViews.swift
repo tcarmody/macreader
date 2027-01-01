@@ -15,7 +15,8 @@ struct MobileLibraryListView: View {
     var body: some View {
         List(selection: $selectedItemID) {
             ForEach(appState.visibleLibraryItems) { item in
-                MobileLibraryRow(item: item, density: appState.settings.listDensity)
+                MobileLibraryRow(item: item, density: appState.settings.listDensity,
+                                 headlineTheme: appState.settings.headlineTheme)
                     .tag(item.id)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -103,6 +104,8 @@ struct MobileLibraryListView: View {
 struct MobileLibraryRow: View {
     let item: LibraryItem
     let density: ListDensity
+    /// Nil under Advanced typefaces: the system headline.
+    var headlineTheme: TypeTheme? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
@@ -126,8 +129,7 @@ struct MobileLibraryRow: View {
             .foregroundStyle(.secondary)
 
             Text(item.displayName)
-                .font(.headline)
-                .fontWeight(item.isRead ? .regular : .semibold)
+                .modifier(MobileRowHeadlineFont(theme: headlineTheme, isRead: item.isRead))
                 .foregroundStyle(item.isRead ? .secondary : .primary)
                 .lineLimit(3)
 
@@ -152,6 +154,7 @@ struct MobileLibraryReaderView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var systemScheme
     @State private var summarizingID: Int?
+    @State private var reading = ArticleReading()
     @State private var showAsk = false
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
@@ -175,11 +178,12 @@ struct MobileLibraryReaderView: View {
     }
 
     private func reader(_ detail: LibraryItemDetail, item: ReaderItem) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     Text(item.title)
-                        .font(.title2.bold())
+                        .modifier(MobileTitleFont(theme: appState.settings.headlineTheme))
                         .foregroundStyle(theme.palette.textColor)
                         .accessibilityAddTraits(.isHeader)
                     Text([item.source, item.readTime].compactMap { $0 }.joined(separator: " · "))
@@ -187,16 +191,21 @@ struct MobileLibraryReaderView: View {
                         .foregroundStyle(theme.palette.secondaryTextColor)
                 }
                 if item.summaryFull != nil || item.summaryShort != nil || !item.keyPoints.isEmpty {
-                    MobileSummaryCard(text: item.summaryFull ?? item.summaryShort,
+                    MobileSummaryCard(short: item.summaryShort,
+                                      text: item.summaryFull ?? item.summaryShort,
                                       keyPoints: item.keyPoints,
-                                      theme: theme)
+                                      readTime: item.readTime,
+                                      theme: theme,
+                                      onCollapse: { withAnimation { proxy.scrollTo("summary", anchor: .top) } })
+                        .id("summary")
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,
                                         isDisabled: summarizingID != nil,
                                         theme: theme) { summarize(detail.id) }
                 }
                 if let content = item.content, !content.isEmpty {
-                    MobileArticleBody(itemID: item.id, html: item.renderedContent)
+                    MobileArticleBody(itemID: item.id, html: item.renderedContent,
+                                      scrollProxy: proxy, reading: $reading)
                 } else {
                     Text("This item has no text yet.")
                         .font(.callout)
@@ -206,6 +215,8 @@ struct MobileLibraryReaderView: View {
             .padding(Spacing.large)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .overlay(alignment: .top) { MobileReadingStrip(reading: reading, theme: theme) }
         }
         .id(detail.id)
         .scrollEdgeEffectStyle(.hard, for: .top)

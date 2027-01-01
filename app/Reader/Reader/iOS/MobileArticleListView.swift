@@ -26,12 +26,19 @@ struct MobileArticleListView: View {
 
     var body: some View {
         List(selection: $selectedArticleID) {
+            if !isSearching, !searchPending, !appState.groupedArticles.isEmpty {
+                MobileBriefingLine(briefing: Briefing(feeds: appState.feeds, topics: appState.currentTopics),
+                                   theme: appState.settings.headlineTheme)
+                    .listRowSeparator(.hidden, edges: .top)
+                    .selectionDisabled()
+            }
             ForEach(searchPending ? [] : appState.groupedArticles) { group in
                 Section(group.title) {
                     ForEach(group.articles) { article in
                         MobileArticleRow(article: article,
                                          source: sourceName(for: article),
-                                         density: appState.settings.listDensity)
+                                         density: appState.settings.listDensity,
+                                         headlineTheme: appState.settings.headlineTheme)
                             .tag(article.id)
                             .onAppear { loadMoreIfLast(article) }
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -180,11 +187,22 @@ struct MobileArticleListView: View {
     }
 }
 
-/// One article: source and age, headline, and the summary's first point.
+/// One article: source and age, headline, and the summary's first point,
+/// with the story's lead image beside them when it has one.
 struct MobileArticleRow: View {
     let article: Article
     let source: String
     let density: ListDensity
+    /// Nil under Advanced typefaces: the system headline.
+    var headlineTheme: TypeTheme? = nil
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// No picture in the compact list, nor at the accessibility text sizes,
+    /// where it would leave the headline a few letters per line.
+    private var pictureURL: URL? {
+        density == .compact || dynamicTypeSize.isAccessibilitySize ? nil : article.featuredImageURL
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
@@ -195,7 +213,11 @@ struct MobileArticleRow: View {
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                 }
+                // The source as a small kicker. Read rows drop the color, so
+                // the unread ones stand out down the list.
                 Text(source)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(article.isRead ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.accentColor))
                     .lineLimit(1)
                 Spacer(minLength: Spacing.small)
                 if article.isFeatured {
@@ -211,17 +233,26 @@ struct MobileArticleRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
 
-            Text(article.displayTitle)
-                .font(.headline)
-                .fontWeight(article.isRead ? .regular : .semibold)
-                .foregroundStyle(article.isRead ? .secondary : .primary)
-                .lineLimit(3)
+            HStack(alignment: .top, spacing: Spacing.medium) {
+                VStack(alignment: .leading, spacing: Spacing.xsmall) {
+                    Text(article.displayTitle)
+                        .modifier(MobileRowHeadlineFont(theme: headlineTheme, isRead: article.isRead))
+                        .foregroundStyle(article.isRead ? .secondary : .primary)
+                        .lineLimit(3)
 
-            if density.showSummaryPreview, let preview = article.summaryPreview {
-                Text(preview)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    if density.showSummaryPreview, let preview = article.summaryPreview {
+                        Text(preview)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
+
+                if let pictureURL {
+                    MobileStoryThumbnail(url: pictureURL)
+                }
             }
         }
         .padding(.vertical, density.verticalPadding)

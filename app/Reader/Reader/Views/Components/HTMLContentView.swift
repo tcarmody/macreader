@@ -46,6 +46,9 @@ struct HTMLContentView: NSViewRepresentable {
     var onSelectionChange: ((String) -> Void)? = nil
     /// Quote to Draft, from the context menu on a selection.
     var onQuote: (() -> Void)? = nil
+    /// Called with where each outlined heading is, in points from the top of
+    /// the page, whenever the page's layout settles.
+    var onHeadingTops: (([CGFloat]) -> Void)? = nil
     /// The article being read. With it, a selection dragged out of the page
     /// carries a cited Markdown blockquote, which Composer's draft takes as a
     /// formatted quote.
@@ -55,6 +58,7 @@ struct HTMLContentView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "heightHandler")
         configuration.userContentController.add(context.coordinator, name: "selectionHandler")
+        configuration.userContentController.add(context.coordinator, name: "outlineHandler")
 
         let webView = NonScrollingWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -79,6 +83,7 @@ struct HTMLContentView: NSViewRepresentable {
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "heightHandler")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "selectionHandler")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "outlineHandler")
         coordinator.reportSelection("", in: webView)
     }
 
@@ -96,12 +101,15 @@ struct HTMLContentView: NSViewRepresentable {
         <body>
             \(content)
             <script>
+                \(ArticleOutline.reportScript)
+
                 // Report height after content loads
                 function reportHeight() {
                     // Use a small delay to ensure rendering is complete
                     setTimeout(function() {
                         const height = document.body.scrollHeight;
                         window.webkit.messageHandlers.heightHandler.postMessage(height);
+                        reportOutline();
                     }, 50);
                 }
 
@@ -158,6 +166,7 @@ struct HTMLContentView: NSViewRepresentable {
     class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: HTMLContentView
         var lastHTML: String?
+        private var lastHeadingTops: [CGFloat]?
 
         init(_ parent: HTMLContentView) {
             self.parent = parent
@@ -201,6 +210,12 @@ struct HTMLContentView: NSViewRepresentable {
                 }
             } else if message.name == "selectionHandler", let text = message.body as? String {
                 reportSelection(text, in: message.webView)
+            } else if message.name == "outlineHandler", let values = message.body as? [NSNumber] {
+                let tops = values.map { CGFloat(truncating: $0) }
+                guard tops != lastHeadingTops else { return }
+                lastHeadingTops = tops
+                let report = parent.onHeadingTops
+                DispatchQueue.main.async { report?(tops) }
             }
         }
 

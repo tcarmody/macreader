@@ -123,8 +123,17 @@ struct MobileSettingsView: View {
                     Picker("Theme", selection: local(\.articleTheme)) {
                         ForEach(ArticleTheme.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
-                    Picker("Typeface", selection: local(\.contentTypeface)) {
-                        ForEach(ContentTypeface.allCases, id: \.self) { Text($0.label).tag($0) }
+                    Picker("Typefaces", selection: typeChoice) {
+                        ForEach(TypeTheme.allCases) { theme in
+                            Text(theme.label).tag(TypeTheme?.some(theme))
+                        }
+                        Divider()
+                        Text("Advanced").tag(TypeTheme?.none)
+                    }
+                    if appState.settings.customTypefaces {
+                        Picker("Content typeface", selection: local(\.contentTypeface)) {
+                            ForEach(ContentTypeface.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
                     }
                     Picker("Text size", selection: local(\.articleFontSize)) {
                         ForEach(ArticleFontSize.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -159,6 +168,18 @@ struct MobileSettingsView: View {
                 }
             }
         }
+    }
+
+    /// The Typefaces picker's selection: a type theme, or nil for Advanced,
+    /// which shows the content typeface picker and uses the system headline.
+    private var typeChoice: Binding<TypeTheme?> {
+        Binding(
+            get: { appState.settings.customTypefaces ? nil : appState.settings.typeTheme },
+            set: { choice in
+                if let choice { appState.settings.typeTheme = choice }
+                appState.settings.customTypefaces = choice == nil
+                appState.saveLocalSettings()
+            })
     }
 
     /// A setting kept on this device: changed in place and saved at once.

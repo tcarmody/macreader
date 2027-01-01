@@ -10,6 +10,7 @@ struct MobileReaderView: View {
     /// The article a summary is being generated for, if any.
     @State private var summarizingID: Int?
     @State private var showAsk = false
+    @State private var reading = ArticleReading()
 
     private var theme: ArticleTheme { appState.settings.articleTheme }
 
@@ -34,20 +35,31 @@ struct MobileReaderView: View {
     }
 
     private func reader(_ detail: ArticleDetail) -> some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.large) {
                 header(detail)
                 if hasSummary(detail) {
-                    MobileSummaryCard(text: detail.summaryFull ?? detail.summaryShort,
+                    MobileSummaryCard(short: detail.summaryShort,
+                                      text: detail.summaryFull ?? detail.summaryShort,
                                       keyPoints: detail.keyPoints ?? [],
-                                      theme: theme)
+                                      readTime: detail.estimatedReadTime,
+                                      theme: theme,
+                                      // Without this the reader is left far
+                                      // down the article, on a part of the
+                                      // page the web view has not drawn yet.
+                                      onCollapse: { withAnimation { proxy.scrollTo("summary", anchor: .top) } })
+                        .id("summary")
                 } else {
                     MobileSummaryPrompt(isWorking: summarizingID == detail.id,
                                         isDisabled: summarizingID != nil,
                                         theme: theme) { summarize(detail.id) }
                 }
                 if let content = detail.content, !content.isEmpty {
-                    MobileArticleBody(itemID: "feed-\(detail.id)", html: content)
+                    // The title is already above, so the article's own copy goes.
+                    MobileArticleBody(itemID: "feed-\(detail.id)",
+                                      html: ReaderHTML.removingRepeatedTitle(from: content, title: detail.displayTitle),
+                                      scrollProxy: proxy, reading: $reading)
                 } else {
                     Text("This article has no text yet. Open it in Safari to read it at the source.")
                         .font(.callout)
@@ -57,6 +69,8 @@ struct MobileReaderView: View {
             .padding(Spacing.large)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .overlay(alignment: .top) { MobileReadingStrip(reading: reading, theme: theme) }
         }
         .id(detail.id)
         // The headline scrolls under the bar. The default soft edge leaves it
@@ -136,7 +150,7 @@ struct MobileReaderView: View {
     private func header(_ detail: ArticleDetail) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             Text(detail.displayTitle)
-                .font(.title2.bold())
+                .modifier(MobileTitleFont(theme: appState.settings.headlineTheme))
                 .foregroundStyle(theme.palette.textColor)
                 .accessibilityAddTraits(.isHeader)
             Text(byline(detail))

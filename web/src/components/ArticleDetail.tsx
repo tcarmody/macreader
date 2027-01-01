@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { removeRepeatedTitle } from '@/lib/article-content'
+import { ArticleBody } from '@/components/ArticleBody'
 import {
   BookMarked,
   ExternalLink,
@@ -830,17 +831,9 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
               </section>
             )}
             {hasContent ? (
-              <div
+              <ArticleBody
                 className="article-content prose prose-slate dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: removeRepeatedTitle(article.content || '', article.title) }}
-                onClick={(e) => {
-                  const target = e.target as HTMLElement
-                  const anchor = target.closest('a')
-                  if (anchor && anchor.href) {
-                    e.preventDefault()
-                    window.open(anchor.href, '_blank', 'noopener,noreferrer')
-                  }
-                }}
+                html={removeRepeatedTitle(article.content || '', article.title)}
               />
             ) : (
               <div className="text-center py-12 text-muted-foreground">

@@ -13,16 +13,23 @@ struct MobileHTMLView: UIViewRepresentable {
     var fontSize: CGFloat = 17
     var lineHeight: CGFloat = 1.5
     var fontFamily: String = "-apple-system, sans-serif"
+    /// The type theme whose headline face headings inside the article take.
+    /// Nil under Advanced typefaces.
+    var headlineTheme: TypeTheme? = nil
     var theme: ArticleTheme = .auto
     var accessibilityContrast: Bool = false
     var reduceTransparency: Bool = false
     /// Called when the page has finished loading, so the reader can swap
     /// its progress indicator for the article.
     var onLoaded: () -> Void = {}
+    /// Called with where each outlined heading is, in points from the top of
+    /// the page, whenever the page's layout settles.
+    var onHeadingTops: (([CGFloat]) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "heightHandler")
+        configuration.userContentController.add(context.coordinator, name: "outlineHandler")
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -48,6 +55,7 @@ struct MobileHTMLView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "heightHandler")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "outlineHandler")
     }
 
     private var document: String {
@@ -58,7 +66,7 @@ struct MobileHTMLView: UIViewRepresentable {
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <style>
-                \(ReaderHTML.styles(fontFamily: fontFamily, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
+                \(ReaderHTML.styles(fontFamily: fontFamily, headlineTheme: headlineTheme, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
                 /* The reader's own surface shows through, so the article has no
                    tinted block or edge of its own. */
                 html, body { background: transparent; }
@@ -67,13 +75,25 @@ struct MobileHTMLView: UIViewRepresentable {
         </head>
         <body>
             \(html)
+            <div id="reader-page-end" style="clear: both; height: 1px; margin: 0; padding: 0;"></div>
             <script>
+                \(ArticleOutline.reportScript)
+                // The page's height is where its content ends, measured at a
+                // mark after the last element and rounded up. (The body's
+                // scrollHeight rounds down and can leave the last line cut.)
+                var pageEnd = document.getElementById('reader-page-end');
                 function reportHeight() {
                     setTimeout(function() {
-                        window.webkit.messageHandlers.heightHandler.postMessage(document.body.scrollHeight);
+                        var end = pageEnd.getBoundingClientRect().bottom + window.scrollY;
+                        var height = Math.ceil(Math.max(end, document.body.getBoundingClientRect().bottom + window.scrollY)) + 2;
+                        window.webkit.messageHandlers.heightHandler.postMessage(height);
+                        reportOutline();
                     }, 50);
                 }
                 window.onload = reportHeight;
+                // Bundled typefaces arrive after the first layout and change
+                // where lines break.
+                if (document.fonts && document.fonts.ready) { document.fonts.ready.then(reportHeight); }
                 document.querySelectorAll('img').forEach(function(img) { img.onload = reportHeight; });
                 if (typeof ResizeObserver !== 'undefined') {
                     new ResizeObserver(reportHeight).observe(document.body);
@@ -87,12 +107,21 @@ struct MobileHTMLView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: MobileHTMLView
         var lastPage: String?
+        private var lastHeadingTops: [CGFloat]?
 
         init(_ parent: MobileHTMLView) {
             self.parent = parent
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "outlineHandler", let values = message.body as? [NSNumber] {
+                let tops = values.map { CGFloat(truncating: $0) }
+                guard tops != lastHeadingTops else { return }
+                lastHeadingTops = tops
+                let report = parent.onHeadingTops
+                DispatchQueue.main.async { report?(tops) }
+                return
+            }
             guard message.name == "heightHandler", let value = message.body as? NSNumber else { return }
             let newHeight = CGFloat(truncating: value)
             guard newHeight > 0, abs(newHeight - parent.height) > 1 else { return }
