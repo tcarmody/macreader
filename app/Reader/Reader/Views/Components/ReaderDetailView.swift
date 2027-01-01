@@ -201,6 +201,14 @@ struct ReaderDetailView: View {
                 }
             }
         case .ai:
+            // The way back from the At a glance panel's "Full Summary" link.
+            // Not in the inspector, where the article is already beside it.
+            if activeTab == .ai, !appState.inspectorVisible, !(item.content?.isEmpty ?? true) {
+                Button("Back to Article") { activeTab = .article }
+                    .buttonStyle(.link)
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ReaderSummarySection(item: item, fontSize: fontSize, lineSpacing: lineSpacing,
                                  isSummarizing: isSummarizing, onGenerate: summarize)
         case .related:

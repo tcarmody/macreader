@@ -903,6 +903,14 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
           </>
         )}
 
+        {mainTab === 'ai' && hasContent && (
+          <button
+            onClick={() => setActiveTab('article')}
+            className="mb-3 text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+          >
+            Back to article
+          </button>
+        )}
         {mainTab !== 'article' && sections[mainTab]}
       </ScrollArea>
 
