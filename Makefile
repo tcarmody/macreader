@@ -1,4 +1,4 @@
-.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean ios ios-project ios-device ios-run ios-clean format typecheck
+.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean ios ios-project ios-device ios-device-run ios-run ios-clean format typecheck
 
 # Setup development environment. uv installs the Python in .python-version
 # (3.14) itself, so the system python3 doesn't matter. Install uv once with
@@ -91,11 +91,29 @@ ios: ios-project
 # For an iPhone or iPad: signed with the developer team in IOS_TEAM (the
 # ten-character team ID), with Xcode managing the profiles. Xcode must be
 # signed in to the Apple account (Xcode > Settings > Accounts).
+#
+# Set IOS_DEVICE to a connected device's identifier (from
+# `xcrun devicectl list devices`) to build for that device. Xcode registers
+# a device with the team only when it is the build's destination, and a
+# team with no registered device can't get a profile at all. The first
+# build for a new device can fail once on a profile that isn't on disk yet;
+# run it again.
+IOS_DEVICE ?=
+IOS_DEVICE_DESTINATION = $(if $(IOS_DEVICE),id=$(IOS_DEVICE),generic/platform=iOS)
+IOS_DEVICE_APP := $(IOS_DERIVED)/Build/Products/Debug-iphoneos/Reader.app
+
 ios-device: ios-project
 	@test -n "$(IOS_TEAM)" || (echo "Set IOS_TEAM to the developer team ID"; exit 1)
 	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcodebuild -project app/Reader/ReaderiOS/ReaderiOS.xcodeproj \
-		-scheme ReaderiOS -configuration Debug -destination 'generic/platform=iOS' \
-		-derivedDataPath $(IOS_DERIVED) DEVELOPMENT_TEAM=$(IOS_TEAM) -allowProvisioningUpdates build
+		-scheme ReaderiOS -configuration Debug -destination '$(IOS_DEVICE_DESTINATION)' \
+		-derivedDataPath $(IOS_DERIVED) DEVELOPMENT_TEAM=$(IOS_TEAM) \
+		-allowProvisioningUpdates -allowProvisioningDeviceRegistration build
+
+# Install the device build on IOS_DEVICE and start it.
+ios-device-run: ios-device
+	@test -n "$(IOS_DEVICE)" || (echo "Set IOS_DEVICE to the device's identifier"; exit 1)
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun devicectl device install app --device "$(IOS_DEVICE)" $(IOS_DEVICE_APP)
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun devicectl device process launch --device "$(IOS_DEVICE)" com.tcarmody.Reader
 
 ios-run: ios
 	-DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl boot "$(IOS_SIMULATOR)"

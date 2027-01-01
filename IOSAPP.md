@@ -125,7 +125,9 @@ this, so iOS changes are built on a Mac.
   the app needs no change and nobody signs in twice. That prefix is the
   developer team, so the extension finds the key only in builds made with
   `IOS_TEAM` set; without it the extension builds and says to sign in.
-- `make ios-device` builds for an iPhone or iPad, signed with `IOS_TEAM`.
+- `make ios-device` builds for an iPhone or iPad, signed with `IOS_TEAM`;
+  with `IOS_DEVICE` set it builds for that device, which is what registers
+  it with the team, and `make ios-device-run` installs and starts it.
   Setting `IOS_TEAM` for a Simulator build changes the app's Keychain
   prefix, so the first such build asks for sign-in once more.
 - The summary card, the summary prompt and the article body are shared by
