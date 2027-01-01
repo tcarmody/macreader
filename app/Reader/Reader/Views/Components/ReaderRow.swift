@@ -66,6 +66,13 @@ struct ReaderRow: View {
     @EnvironmentObject private var appState: AppState
     @State private var isPreviewPresented = false
     @State private var hoverTask: Task<Void, Never>?
+    /// The row's laid-out width; decides whether a picture fits.
+    @State private var rowWidth: CGFloat = 0
+
+    /// Below this the picture would leave the headline a few letters a line
+    /// (the mark, favicon, time and a 64-point picture take about 160 points),
+    /// so a narrow list shows headlines only.
+    static let minimumWidthForPicture: CGFloat = 270
 
     private var hoverPreviewAllowed: Bool {
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion &&
@@ -143,10 +150,12 @@ struct ReaderRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)
             // Compact rows are one line of text; a picture would double them.
-            if let imageURL, appState.settings.listDensity != .compact {
+            if let imageURL, appState.settings.listDensity != .compact,
+               rowWidth >= Self.minimumWidthForPicture {
                 StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .spacious ? 60 : 48)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .padding(.vertical, appState.settings.listDensity.verticalPadding)
         .contentShape(Rectangle())
         .onHover { hovering in
