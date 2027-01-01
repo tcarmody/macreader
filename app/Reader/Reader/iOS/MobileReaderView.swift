@@ -169,9 +169,15 @@ struct MobileReaderView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(byline(detail))
                 .font(.subheadline)
-                // A long author list would push the article down the page.
-                .lineLimit(2)
                 .foregroundStyle(theme.palette.secondaryTextColor)
+            // Authors get their own line: a long list is cut short without
+            // hiding the source, age and reading time above it.
+            if let author = detail.author, !author.isEmpty {
+                Text(author)
+                    .font(.subheadline)
+                    .lineLimit(2)
+                    .foregroundStyle(theme.palette.secondaryTextColor)
+            }
             if detail.isFeatured {
                 Label(detail.featuredNote ?? "Featured", systemImage: "star.fill")
                     .font(.subheadline)
@@ -183,7 +189,7 @@ struct MobileReaderView: View {
 
     private func byline(_ detail: ArticleDetail) -> String {
         let source = appState.feeds.first { $0.id == detail.feedId }?.name ?? detail.siteName
-        return [source, detail.author, detail.timeAgo, detail.estimatedReadTime]
+        return [source, detail.timeAgo, detail.estimatedReadTime]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
