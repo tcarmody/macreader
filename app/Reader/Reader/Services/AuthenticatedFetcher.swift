@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import WebKit
 
@@ -37,7 +36,7 @@ struct AuthenticatedFetcherConfig: Sendable {
 /// Fetches web pages using WKWebView with persistent cookie storage.
 /// The app maintains its own session - users need to log in once via the app's WebView.
 ///
-/// Note: Safari's cookies cannot be accessed by other apps due to macOS sandboxing.
+/// Note: Safari's cookies cannot be accessed by other apps, on the Mac or on iOS.
 /// Instead, this uses a persistent WKWebsiteDataStore that preserves cookies across app launches.
 @MainActor
 final class AuthenticatedFetcher: NSObject {
@@ -87,9 +86,8 @@ final class AuthenticatedFetcher: NSObject {
             configuration.defaultWebpagePreferences = preferences
 
             // Create the web view (hidden, not added to any view hierarchy)
-            let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1280, height: 800), configuration: configuration)
+            let webView = Self.makeWebView(frame: Self.pageFrame, configuration: configuration)
             webView.navigationDelegate = self
-            webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
             self.webView = webView
 
@@ -117,10 +115,36 @@ final class AuthenticatedFetcher: NSObject {
         preferences.allowsContentJavaScript = true
         configuration.defaultWebpagePreferences = preferences
 
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+        let webView = makeWebView(frame: .zero, configuration: configuration)
 
         return webView
+    }
+
+    /// Sites treat an embedded web view differently from the browser (some
+    /// refuse sign-in outright), so both web views name the platform's Safari.
+    /// The login view and the hidden fetch must agree, or a site may not
+    /// honor the session.
+    private static func makeWebView(frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        #if os(macOS)
+        let webView = WKWebView(frame: frame, configuration: configuration)
+        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+        return webView
+        #else
+        // The system fills in the device and OS; this adds Safari's suffix,
+        // and sites serve the page laid out for a phone or tablet. A web
+        // view copies its configuration, so this is set before it is made.
+        configuration.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1"
+        return WKWebView(frame: frame, configuration: configuration)
+        #endif
+    }
+
+    /// The hidden page's size: a desktop window on the Mac, a phone elsewhere.
+    private static var pageFrame: CGRect {
+        #if os(macOS)
+        CGRect(x: 0, y: 0, width: 1280, height: 800)
+        #else
+        CGRect(x: 0, y: 0, width: 430, height: 932)
+        #endif
     }
 
     /// Check if we have any cookies for a given domain
@@ -385,4 +409,3 @@ extension AuthenticatedFetcher: WKNavigationDelegate {
         }
     }
 }
-#endif

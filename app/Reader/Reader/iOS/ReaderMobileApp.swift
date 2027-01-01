@@ -49,6 +49,8 @@ struct MobileRootView: View {
         try? KeychainService.shared.deleteBackendAPIKey()
         OfflineResponseCache.shared.removeAll()
         appState.clearOfflineChanges()
+        // Sessions with news sites belong to the person who signed in.
+        Task { await AuthenticatedFetcher.clearAllCookies() }
         appState.apiClient = APIClient()
         appState.articles = []
         appState.feeds = []

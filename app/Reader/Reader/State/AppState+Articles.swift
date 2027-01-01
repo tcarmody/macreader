@@ -294,7 +294,6 @@ extension AppState {
         if selectedArticle?.id == articleId && !showLibrary { selectedArticleDetail = detail }
     }
 
-    #if os(macOS)
     func fetchArticleContentAuthenticated(articleId: Int, url: URL) async throws {
         let fetcher = await MainActor.run { AuthenticatedFetcher() }
         let result = await fetcher.fetch(url: url)
@@ -310,7 +309,6 @@ extension AppState {
             throw APIError.networkError(result.error ?? "Failed to fetch page with authentication")
         }
     }
-    #endif
 
     func loadRelatedLinks(for articleId: Int) async {
         isLoadingRelated = true
