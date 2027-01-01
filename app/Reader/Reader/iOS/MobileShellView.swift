@@ -1,0 +1,134 @@
+#if os(iOS)
+import SwiftUI
+import DPUI
+
+/// The signed-in app: sidebar, article list and reader. Three columns on an
+/// iPad; on an iPhone the same split view collapses to a stack.
+struct MobileShellView: View {
+    @EnvironmentObject private var appState: AppState
+    let onSignOut: () -> Void
+
+    @State private var sidebarSelection: ArticleFilter?
+    @State private var selectedArticleID: Article.ID?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var showSettings = false
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            MobileSidebarView(selection: $sidebarSelection, showSettings: $showSettings)
+        } content: {
+            MobileArticleListView(selectedArticleID: $selectedArticleID)
+        } detail: {
+            MobileReaderView()
+        }
+        .task {
+            // The Library arrives with a later step; a saved Library
+            // selection from a shared settings file falls back to All.
+            if appState.selectedFilter == .library { appState.selectedFilter = .all }
+            sidebarSelection = appState.selectedFilter
+            await appState.startServer()
+        }
+        .onChange(of: sidebarSelection) { _, filter in
+            guard let filter, filter != appState.selectedFilter else { return }
+            selectedArticleID = nil
+            appState.selectedArticle = nil
+            appState.selectedArticleDetail = nil
+            if case .savedSearch(let id, _) = filter,
+               let saved = appState.savedSearches.first(where: { $0.id == id }) {
+                appState.openSavedSearch(saved)
+                return
+            }
+            appState.selectedFilter = filter
+            Task { await appState.reloadArticles() }
+        }
+        .onChange(of: selectedArticleID) { _, id in
+            guard let id else {
+                appState.selectedArticle = nil
+                appState.selectedArticleDetail = nil
+                return
+            }
+            guard let article = appState.articles.first(where: { $0.id == id }) else { return }
+            appState.selectedArticle = article
+            Task { await appState.loadArticleDetail(for: article) }
+        }
+        .alert("Something Went Wrong", isPresented: Binding(
+            get: { appState.error != nil },
+            set: { if !$0 { appState.error = nil } }
+        )) {
+            Button("OK") { appState.error = nil }
+        } message: {
+            Text(appState.error ?? "")
+        }
+        .sheet(isPresented: $showSettings) {
+            MobileSettingsView(onSignOut: {
+                showSettings = false
+                onSignOut()
+            })
+        }
+    }
+}
+
+/// Reading settings and sign-out. Appearance choices are kept on this device;
+/// "mark as read on open" is the backend's setting, shared with the Mac.
+struct MobileSettingsView: View {
+    @EnvironmentObject private var appState: AppState
+    @Environment(\.dismiss) private var dismiss
+    let onSignOut: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Reading") {
+                    Picker("Theme", selection: local(\.articleTheme)) {
+                        ForEach(ArticleTheme.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Typeface", selection: local(\.contentTypeface)) {
+                        ForEach(ContentTypeface.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Text size", selection: local(\.articleFontSize)) {
+                        ForEach(ArticleFontSize.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Line spacing", selection: local(\.articleLineSpacing)) {
+                        ForEach(ArticleLineSpacing.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                Section("Article List") {
+                    Picker("Density", selection: local(\.listDensity)) {
+                        ForEach(ListDensity.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Toggle("Mark as read on open", isOn: Binding(
+                        get: { appState.settings.markReadOnOpen },
+                        set: { isOn in
+                            var updated = appState.settings
+                            updated.markReadOnOpen = isOn
+                            appState.performAction { try await appState.updateSettings(updated) }
+                        }
+                    ))
+                }
+                Section("Backend") {
+                    LabeledContent("Status", value: appState.serverStatus.statusText)
+                    Button("Sign Out", role: .destructive, action: onSignOut)
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    /// A setting kept on this device: changed in place and saved at once.
+    private func local<Value>(_ keyPath: WritableKeyPath<AppSettings, Value>) -> Binding<Value> {
+        Binding(
+            get: { appState.settings[keyPath: keyPath] },
+            set: { newValue in
+                appState.settings[keyPath: keyPath] = newValue
+                appState.saveLocalSettings()
+            }
+        )
+    }
+}
+#endif

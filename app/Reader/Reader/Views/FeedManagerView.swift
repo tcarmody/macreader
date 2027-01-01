@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -671,4 +672,5 @@ struct EditFeedSheet: View {
     FeedManagerView()
         .environmentObject(AppState())
 }
+#endif
 #endif

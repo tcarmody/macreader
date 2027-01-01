@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import WebKit
 
@@ -236,4 +237,5 @@ struct LoginWebViewRepresentable: NSViewRepresentable {
         siteTitle: "Bloomberg"
     )
 }
+#endif
 #endif

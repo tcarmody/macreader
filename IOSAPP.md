@@ -1,0 +1,97 @@
+# Reader for iOS: decisions and findings
+
+Companion to [MACAPP.md](MACAPP.md). That file holds what is true of the Mac
+app; this one holds what is true of the iPhone and iPad app. The plan it is
+being built from is the "Reader for iOS: plan" document in the Data Points
+project.
+
+## What it is
+
+A native SwiftUI app for one person, the curator. It signs in to the hosted
+backend with the same API key as the Mac app, so it is the same backend user:
+read, saved and Featured state match the Mac with no sync code. Casual readers
+use the web app.
+
+Reading and curating are in scope. Setting up and administering the reader
+(feed management beyond adding a feed, OPML, newsletter and Gmail setup, AI
+provider keys, statistics, the local backend) stays on the Mac, as does Quote
+to Draft, because Composer has no iOS app.
+
+## Where things live
+
+| Surface | Location |
+|---|---|
+| App type, sign-in gate | [Reader/iOS/ReaderMobileApp.swift](app/Reader/Reader/iOS/ReaderMobileApp.swift) |
+| Sign-in | [Reader/iOS/MobileSignInView.swift](app/Reader/Reader/iOS/MobileSignInView.swift) |
+| Split view shell, settings sheet | [Reader/iOS/MobileShellView.swift](app/Reader/Reader/iOS/MobileShellView.swift) |
+| Sidebar | [Reader/iOS/MobileSidebarView.swift](app/Reader/Reader/iOS/MobileSidebarView.swift) |
+| Article list and row | [Reader/iOS/MobileArticleListView.swift](app/Reader/Reader/iOS/MobileArticleListView.swift) |
+| Reader | [Reader/iOS/MobileReaderView.swift](app/Reader/Reader/iOS/MobileReaderView.swift) |
+| Article web view | [Reader/iOS/MobileHTMLView.swift](app/Reader/Reader/iOS/MobileHTMLView.swift) |
+| Entry point, Xcode project file, icon | [ReaderiOS/](app/Reader/ReaderiOS/) |
+
+## How it is built
+
+One module, two platforms. All of the app's code is the `ReaderKit` library
+target of the package in `app/Reader/`. Mac-only files are wrapped in
+`#if os(macOS)`, and every file under `Reader/iOS/` in `#if os(iOS)`. The
+models, `APIClient`, `AppState`, the Keychain and the caches are shared as they
+are. Nothing changed access level, and only the two app types
+(`RSSReaderApp`, `ReaderMobileApp`) are `public`.
+
+An iOS app can't be built by SwiftPM alone, so `ReaderiOS/project.yml`
+describes a small Xcode project whose app target holds `main.swift` and the
+asset catalog and links `ReaderKit`. XcodeGen generates the project; it is not
+checked in.
+
+```bash
+make ios        # generate the project and build for the Simulator
+make ios-run    # ...then install and launch in the "iPhone 17" simulator
+make ios-clean
+```
+
+These need Xcode, an iOS Simulator runtime and XcodeGen
+(`brew install xcodegen`). Cloud sessions run Linux and can't compile any of
+this, so iOS changes are built on a Mac.
+
+## Conventions chosen
+
+- **Minimum iOS 26.** Only the curator installs it, so there is one design
+  language to build for.
+- **Names follow the Mac app:** Featured, Saved, Summary, Ask, Generated. No
+  sparkle glyph.
+- **Themes color the reading surface, not the bars.** The reader sets the
+  palette's appearance on its own content, never with
+  `preferredColorScheme`, which would restyle the whole app.
+- **One stylesheet.** `Models/ReaderHTML.swift` is the article CSS for both
+  platforms' web views.
+- **New iOS views are new files under `Reader/iOS/`.** A Mac view is shared
+  only when it compiles on both without `#if` in its body.
+- **The sign-in check calls `/feeds`,** because `/status` is public and
+  would accept any key.
+
+## Known state
+
+- Reading actions are in: mark read or unread and save (swipe, context menu,
+  reader toolbar), Mark All as Read, share, Generate Summary, and the
+  reading settings. Feature, search, Ask and the Library come in later
+  steps.
+- **Mark All as Read covers the unread articles the list has loaded,** and
+  says how many. It does not reach articles further down that were never
+  fetched.
+- **Appearance settings are kept per device** (`saveLocalSettings`), as on
+  the Mac. "Mark as read on open" is the backend's setting, so changing it
+  on iOS changes it for the Mac too.
+- Sharing uses SwiftUI's `ShareLink` in the views. The shared `AppState`
+  share and copy functions stay Mac-only.
+- Action failures show in one alert on the shell, fed by `AppState.error`
+  through `performAction` (`iOS/MobileArticleActions.swift`).
+- The backend address is not editable; the app uses the hosted backend that
+  `APIClient` defaults to.
+- In shared `AppState`, copy, Open in Composer, file import, background
+  refresh and the badge are fenced off on iOS and do nothing yet.
+- The app icon is the Mac icon's 1024 px image, which has transparency. The
+  App Store wants an opaque icon.
+- Installed on a phone with a free Apple Account, the app stops opening after
+  7 days and is reinstalled from Xcode. TestFlight needs the paid developer
+  program.

@@ -1,0 +1,111 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+import WebKit
+import DPUI
+
+/// The article's HTML in a web view that is as tall as its content, so the
+/// reader's own scroll view scrolls the headline, summary and article as one
+/// page. Uses the same stylesheet as the Mac reader (`ReaderHTML`).
+struct MobileHTMLView: UIViewRepresentable {
+    let html: String
+    @Binding var height: CGFloat
+    var fontSize: CGFloat = 17
+    var lineHeight: CGFloat = 1.5
+    var fontFamily: String = "-apple-system, sans-serif"
+    var theme: ArticleTheme = .auto
+    var accessibilityContrast: Bool = false
+    var reduceTransparency: Bool = false
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(context.coordinator, name: "heightHandler")
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = context.coordinator
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.bounces = false
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        let page = document
+        context.coordinator.parent = self
+        guard context.coordinator.lastPage != page else { return }
+        context.coordinator.lastPage = page
+        webView.loadHTMLString(page, baseURL: nil)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "heightHandler")
+    }
+
+    private var document: String {
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <style>
+                \(ReaderHTML.styles(fontFamily: fontFamily, fontSize: fontSize, lineHeight: lineHeight, theme: theme, accessibilityContrast: accessibilityContrast, reduceTransparency: reduceTransparency))
+                body { padding: 0; border-radius: 0; -webkit-text-size-adjust: 100%; }
+            </style>
+        </head>
+        <body>
+            \(html)
+            <script>
+                function reportHeight() {
+                    setTimeout(function() {
+                        window.webkit.messageHandlers.heightHandler.postMessage(document.body.scrollHeight);
+                    }, 50);
+                }
+                window.onload = reportHeight;
+                document.querySelectorAll('img').forEach(function(img) { img.onload = reportHeight; });
+                if (typeof ResizeObserver !== 'undefined') {
+                    new ResizeObserver(reportHeight).observe(document.body);
+                }
+            </script>
+        </body>
+        </html>
+        """
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        var parent: MobileHTMLView
+        var lastPage: String?
+
+        init(_ parent: MobileHTMLView) {
+            self.parent = parent
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "heightHandler", let value = message.body as? NSNumber else { return }
+            let newHeight = CGFloat(truncating: value)
+            guard newHeight > 0, abs(newHeight - parent.height) > 1 else { return }
+            DispatchQueue.main.async { [parent] in
+                parent.height = newHeight
+            }
+        }
+
+        /// A tapped link opens in the browser; the page itself never navigates.
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
+                UIApplication.shared.open(url)
+                decisionHandler(.cancel)
+            } else {
+                decisionHandler(.allow)
+            }
+        }
+    }
+}
+#endif

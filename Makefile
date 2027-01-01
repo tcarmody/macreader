@@ -1,4 +1,4 @@
-.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean format typecheck
+.PHONY: setup run run-dotenv test clean init-db rebuild app app-build app-sign app-verify app-run app-clean ios ios-project ios-run ios-clean format typecheck
 
 # Setup development environment. uv installs the Python in .python-version
 # (3.14) itself, so the system python3 doesn't matter. Install uv once with
@@ -61,6 +61,31 @@ app-run:
 
 app-clean:
 	rm -rf app/Reader/.build app/Reader/build
+
+# Reader for iOS (app/Reader/ReaderiOS). Needs Xcode, an iOS Simulator runtime
+# and XcodeGen (`brew install xcodegen`). xcodebuild only works from Xcode.app,
+# so these targets point at it even when xcode-select names the Command Line
+# Tools. IOS_SIMULATOR picks the simulator `make ios-run` boots.
+IOS_DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
+IOS_SIMULATOR ?= iPhone 17
+IOS_DERIVED := app/Reader/build/ios
+IOS_APP := $(IOS_DERIVED)/Build/Products/Debug-iphonesimulator/Reader.app
+
+ios-project:
+	cd app/Reader/ReaderiOS && xcodegen generate --quiet
+
+ios: ios-project
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcodebuild -project app/Reader/ReaderiOS/ReaderiOS.xcodeproj \
+		-scheme ReaderiOS -configuration Debug -destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath $(IOS_DERIVED) CODE_SIGNING_ALLOWED=NO build
+
+ios-run: ios
+	-DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl boot "$(IOS_SIMULATOR)"
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl install "$(IOS_SIMULATOR)" $(IOS_APP)
+	DEVELOPER_DIR=$(IOS_DEVELOPER_DIR) xcrun simctl launch "$(IOS_SIMULATOR)" com.tcarmody.Reader
+
+ios-clean:
+	rm -rf $(IOS_DERIVED) app/Reader/ReaderiOS/ReaderiOS.xcodeproj
 
 # Format code
 format:

@@ -17,6 +17,11 @@ options are installing Xcode or building against the 26.5 SDK
 (`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`), which
 this app's code still supports.
 
+The package has two targets. `ReaderKit` is a library holding all of the app's
+code (`Reader/`), so that an iOS app can build from the same module. `Reader`
+is the executable `make app` wraps, and is one file, `ReaderMac/main.swift`,
+which starts `RSSReaderApp`. The tests import `ReaderKit`.
+
 From the repo root:
 
 ```bash

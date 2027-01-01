@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -63,3 +64,4 @@ struct UncategorizedHeader: View {
         .cornerRadius(4)
     }
 }
+#endif

@@ -1,11 +1,14 @@
+#if os(macOS)
 import SwiftUI
 import CoreSpotlight
 import UserNotifications
 import UniformTypeIdentifiers
 import DPUI
 
-@main
-struct RSSReaderApp: App {
+/// The Mac app. Started from `ReaderMac/main.swift`: `@main` can't sit in a
+/// library target, and this code is in one (ReaderKit) so the iOS app can
+/// share it.
+public struct RSSReaderApp: App {
     @StateObject private var appState = AppState()
     @StateObject private var fontSizes = PaneFontSizes()
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
@@ -13,12 +16,12 @@ struct RSSReaderApp: App {
     @State private var showSetupWizard = false
     @State private var hasCheckedForAPIKey = false
 
-    init() {
+    public init() {
         // EB Garamond and Courier Prime ship inside DPUI, not macOS.
         BundledFont.registerAll()
     }
 
-    var body: some Scene {
+    public var body: some Scene {
         WindowGroup {
             MainView()
                 .trackFocusedFontPane()
@@ -840,3 +843,4 @@ extension Notification.Name {
     static let openArticleFromNotification = Notification.Name("openArticleFromNotification")
     static let bookmarkArticleFromNotification = Notification.Name("bookmarkArticleFromNotification")
 }
+#endif

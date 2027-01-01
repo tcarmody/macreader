@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Setup wizard for Gmail IMAP newsletter integration
@@ -599,4 +600,5 @@ struct GmailSetupWizardView: View {
     }
     .environmentObject(AppState())
 }
+#endif
 #endif

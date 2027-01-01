@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Article row with inline summary preview and multi-select support
@@ -269,4 +270,5 @@ struct ArticleRow: View {
         .padding()
         .frame(width: 350)
 }
+#endif
 #endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -154,3 +155,4 @@ struct ServerStatusIndicator: View {
     }
 }
 
+#endif

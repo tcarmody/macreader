@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -43,3 +44,4 @@ struct SavedSearchRow: View {
         .accessibilityAction(named: "Unpin Search", onUnpin)
     }
 }
+#endif

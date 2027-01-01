@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Quick open overlay for fuzzy searching feeds and articles (Cmd+K)
@@ -363,4 +364,5 @@ struct QuickOpenArticleRow: View {
         .padding(40)
         .background(.black.opacity(0.5))
 }
+#endif
 #endif

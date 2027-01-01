@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Make String conform to Identifiable for sheet binding
@@ -116,3 +117,4 @@ struct RenameCategorySheet: View {
         }
     }
 }
+#endif

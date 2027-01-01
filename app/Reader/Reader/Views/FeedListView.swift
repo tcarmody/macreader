@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -565,4 +566,5 @@ struct FeedListView: View {
         .environmentObject(AppState())
         .frame(width: 250)
 }
+#endif
 #endif

@@ -1,5 +1,5 @@
 import XCTest
-@testable import Reader
+@testable import ReaderKit
 
 /// A story row's lead image, as the article lists send it.
 @MainActor

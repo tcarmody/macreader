@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 struct ArticleDetailView: View {
@@ -24,3 +25,4 @@ struct ArticleDetailView: View {
         }
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -61,3 +62,4 @@ struct FeedRow: View {
         }
     }
 }
+#endif

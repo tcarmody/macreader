@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -589,4 +590,5 @@ struct ComposerHandoffToast: View {
     MainView()
         .environmentObject(AppState())
 }
+#endif
 #endif

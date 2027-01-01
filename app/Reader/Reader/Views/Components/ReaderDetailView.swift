@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Shared reader; origin changes capabilities, never the reading layout.
@@ -567,3 +568,4 @@ private struct ReaderKeyPointsSection: View {
         }
     }
 }
+#endif

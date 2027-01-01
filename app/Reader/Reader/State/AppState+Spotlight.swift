@@ -5,7 +5,9 @@ import CoreSpotlight
 extension AppState {
 
     internal func updateDockBadge() {
+        #if os(macOS)
         dockBadgeService.updateBadge(unreadCount: totalUnreadCount)
+        #endif
     }
 
     internal func indexArticlesForSpotlight() {

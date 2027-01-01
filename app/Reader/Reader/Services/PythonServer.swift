@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Combine
 
@@ -316,3 +317,4 @@ enum ServerError: Error, LocalizedError, Sendable {
         }
     }
 }
+#endif

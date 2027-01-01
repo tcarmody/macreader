@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -192,3 +193,4 @@ struct ThemePreviewButton: View {
         .buttonStyle(.plain)
     }
 }
+#endif

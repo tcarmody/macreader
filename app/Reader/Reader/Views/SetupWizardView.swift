@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Setup wizard for configuring AI provider and API keys on first launch
@@ -461,4 +462,5 @@ struct ProviderOptionButton: View {
     }
     .environmentObject(AppState())
 }
+#endif
 #endif

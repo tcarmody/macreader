@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import Combine
 
@@ -243,3 +244,4 @@ struct ScrollViewAccessor: NSViewRepresentable {
         }
     }
 }
+#endif

@@ -43,6 +43,9 @@ extension KeyboardShortcut {
     static let pinSearch = KeyboardShortcut("p", modifiers: [.command, .option])
 }
 
+// The manager reads NSEvent key codes, so it is Mac-only. The chords above
+// are plain SwiftUI and ReaderAction needs them on both platforms.
+#if os(macOS)
 /// Manages vim-style keyboard navigation for the article list
 ///
 /// ## Keyboard Shortcuts
@@ -201,3 +204,4 @@ class KeyboardShortcutManager: ObservableObject {
         pendingKeyTimer = nil
     }
 }
+#endif

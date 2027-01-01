@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 import DPUI
@@ -211,4 +212,5 @@ extension View {
     SettingsView()
         .environmentObject(AppState())
 }
+#endif
 #endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Middle pane: article list with multi-select support
@@ -711,4 +712,5 @@ struct GroupSectionHeader: View {
         .environmentObject(AppState())
         .frame(width: 350)
 }
+#endif
 #endif

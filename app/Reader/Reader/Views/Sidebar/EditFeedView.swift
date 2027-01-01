@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 /// Sheet for editing a feed's name
@@ -56,3 +57,4 @@ struct EditFeedView: View {
         }
     }
 }
+#endif

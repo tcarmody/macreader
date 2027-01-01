@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -382,4 +383,5 @@ struct AddToLibraryView: View {
     AddToLibraryView()
         .environmentObject(AppState())
 }
+#endif
 #endif

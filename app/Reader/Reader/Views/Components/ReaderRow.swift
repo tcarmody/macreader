@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 import DPUI
 
@@ -164,3 +165,4 @@ struct ReaderRow: View {
                              isInComposer ? "In Composer" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 }
+#endif
