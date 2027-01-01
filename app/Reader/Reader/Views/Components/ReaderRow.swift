@@ -46,7 +46,7 @@ struct ReaderRow: View {
     var sourceSymbol: String? = nil
     /// The publisher's site (or feed) address; its favicon leads the row.
     var faviconURL: URL? = nil
-    /// A Featured story's lead image; it trails the row.
+    /// The story's lead image, when it has one; it trails the row.
     var imageURL: URL? = nil
     let time: String
     let preview: String?
@@ -133,8 +133,9 @@ struct ReaderRow: View {
                         .lineLimit(appState.settings.listDensity == .spacious ? 3 : 2)
                 }
             }
-            if let imageURL {
-                StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .compact ? 30 : 48)
+            // Compact rows are one line of text; a picture would double them.
+            if let imageURL, appState.settings.listDensity != .compact {
+                StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .spacious ? 60 : 48)
             }
         }
         .padding(.vertical, appState.settings.listDensity.verticalPadding)

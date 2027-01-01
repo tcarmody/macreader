@@ -109,3 +109,13 @@ struct ReaderItem: Identifiable {
             .compactMap { $0 }.joined(separator: "\n\n")
     }
 }
+
+extension ReaderItem {
+    /// Whether there is anything generated to open the article with.
+    var hasGlance: Bool {
+        !(summaryShort ?? "").isEmpty || !keyPoints.isEmpty
+    }
+
+    /// The key points the "At a glance" panel shows: the first three.
+    var glancePoints: [String] { Array(keyPoints.prefix(3)) }
+}

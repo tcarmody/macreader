@@ -180,6 +180,23 @@ sidebar and list keep their own scale; ⌘= ⌘- ⌘0 act on the last-used
 pane. The reader's size is the font size setting, which the same
 commands step. Text in a pane takes `.paneFont(_:)`, not `.font(_:)`.
 
+## The briefing look
+
+Chosen Jan 2027 from mockups (a briefing structure with an editorial
+feel), inside the list and the reader only:
+
+- **Briefing line** above the article list (`BriefingBar`, `Briefing`):
+  the day in the headline face, then unread count, how many sources, and
+  the top three topics. Hidden during a search. It is part of the pane,
+  not the toolbar.
+- **Lead images** trail every row that has one (`featured_image`), at
+  comfortable and spacious density. Rows are still rows, never cards.
+- **Kicker**: the reader shows the source in small caps, in the theme's
+  accent, over the headline.
+- **At a glance** (`ReaderGlancePanel`) opens an article that has a
+  summary: the one-line summary, the first three key points, the read
+  time, a "Generated" badge, and a link to the full summary. No sparkle.
+
 ## Typefaces
 
 A **type theme** (`TypeTheme` in DPUI, Settings > Appearance >

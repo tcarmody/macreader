@@ -166,6 +166,11 @@ struct ReaderDetailView: View {
         switch tab {
         case .article:
             if let content = item.content, !content.isEmpty {
+                if item.hasGlance {
+                    ReaderGlancePanel(item: item, fontSize: fontSize, lineSpacing: lineSpacing,
+                                      showsSummaryLink: !appState.inspectorVisible,
+                                      onShowSummary: { activeTab = .ai })
+                }
                 HTMLContentView(html: item.renderedContent, dynamicHeight: $contentHeight,
                     fontSize: fontSize.bodyFontSize * appState.settings.articleTextScale,
                     lineHeight: lineSpacing.multiplier,
@@ -497,8 +502,11 @@ private struct ReaderHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(item.source, systemImage: item.sourceSymbol)
-                .font(.subheadline).foregroundStyle(appState.settings.articleTheme.secondaryTextColor)
+            // The source as a kicker over the headline.
+            Text(item.source.uppercased())
+                .font(.caption.weight(.semibold)).tracking(0.8)
+                .foregroundStyle(appState.settings.articleTheme.accentColor)
+                .accessibilityLabel(item.source)
             Text(item.title)
                 .font(appState.settings.headlineTheme?.headlineFont(size: fontSize.titleFontSize)
                       ?? appState.settings.appTypeface.font(size: fontSize.titleFontSize, weight: .bold))
@@ -518,6 +526,70 @@ private struct ReaderHeader: View {
         if let readTime = item.readTime { Text(readTime) }
         if item.isFeatured { Label("Featured", systemImage: "star.fill") }
         if item.isBookmarked { Label("Bookmarked", systemImage: "bookmark.fill") }
+    }
+}
+
+/// "At a glance": the generated one-line summary and the first key points,
+/// opening the article. A quiet panel, not a card with actions; the full
+/// summary stays in its own section.
+private struct ReaderGlancePanel: View {
+    let item: ReaderItem
+    let fontSize: ArticleFontSize
+    let lineSpacing: ArticleLineSpacing
+    let showsSummaryLink: Bool
+    let onShowSummary: () -> Void
+    @EnvironmentObject private var appState: AppState
+
+    private var theme: ArticleTheme { appState.settings.articleTheme }
+    private var face: AppTypeface { appState.settings.effectiveAppTypeface }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("AT A GLANCE")
+                    .font(.caption.weight(.semibold)).tracking(0.8)
+                    .accessibilityLabel("At a glance")
+                    .accessibilityAddTraits(.isHeader)
+                Text("Generated")
+                    .font(.caption)
+                    .foregroundStyle(theme.secondaryTextColor)
+                Spacer(minLength: 8)
+                if let readTime = item.readTime {
+                    Text(readTime).font(.caption).foregroundStyle(theme.secondaryTextColor)
+                }
+            }
+            if let line = item.summaryShort, !line.isEmpty {
+                Text(line.smartQuotes)
+                    .font(face.font(size: fontSize.bodyFontSize, weight: .medium))
+                    .lineSpacing(fontSize.bodyFontSize * 0.25)
+                    .textSelection(.enabled)
+            }
+            ForEach(item.glancePoints, id: \.self) { point in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\u{2022}").foregroundStyle(theme.secondaryTextColor).accessibilityHidden(true)
+                    Text(point.smartQuotes)
+                        .font(face.font(size: fontSize.bodyFontSize - 1))
+                        .lineSpacing((fontSize.bodyFontSize - 1) * 0.2)
+                        .textSelection(.enabled)
+                }
+            }
+            if showsSummaryLink, item.summaryFull != nil || item.keyPoints.count > item.glancePoints.count {
+                Button("Full Summary", action: onShowSummary)
+                    .buttonStyle(.link)
+                    .font(.callout)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(theme.chromeBackground, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .leading) {
+            // An accent rule down the leading edge; the heading says what
+            // the panel is, so the color carries no meaning of its own.
+            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8)
+                .fill(theme.accentColor)
+                .frame(width: 3)
+                .accessibilityHidden(true)
+        }
     }
 }
 
