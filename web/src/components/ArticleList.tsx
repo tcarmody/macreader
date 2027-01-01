@@ -471,7 +471,7 @@ function ArticleListItem({ article, isSelected, onSelect, thread, onToggleThread
               'flex-1 min-w-0 text-sm leading-5 line-clamp-2',
               article.is_read && 'text-muted-foreground'
             )}>
-              <span className={cn('headline', article.is_read && 'headline-read')}>
+              <span className={cn('headline headline-row', article.is_read && 'headline-read')}>
                 {searchQuery ? (
                   <HighlightedText text={article.title} query={searchQuery} />
                 ) : article.title}

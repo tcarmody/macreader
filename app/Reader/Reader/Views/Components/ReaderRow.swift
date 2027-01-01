@@ -36,9 +36,23 @@ private struct RowHeadlineFont: ViewModifier {
     let theme: TypeTheme?
     let isRead: Bool
 
+    /// A row's headline is small and repeated down the column, so it sits a
+    /// step lighter than an article's title: at most bold unread, at most
+    /// medium once read.
+    static func rowWeight(theme: TypeTheme, isRead: Bool) -> Font.Weight {
+        let css = isRead ? min(theme.readHeadlineCSSWeight, 500) : min(theme.headlineCSSWeight, 700)
+        switch css {
+        case ..<450: return .regular
+        case ..<550: return .medium
+        case ..<650: return .semibold
+        default: return .bold
+        }
+    }
+
     @ViewBuilder func body(content: Content) -> some View {
         if let theme {
-            content.font(theme.headlineFont(size: Font.TextStyle.headline.macPointSize * scale, read: isRead))
+            content.font(theme.headlineFont(size: Font.TextStyle.headline.macPointSize * scale, read: isRead)
+                .weight(Self.rowWeight(theme: theme, isRead: isRead)))
         } else {
             content.paneFont(.headline).fontWeight(isRead ? .regular : .semibold)
         }

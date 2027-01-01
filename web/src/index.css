@@ -675,6 +675,16 @@
   font-weight: var(--headline-weight-read);
 }
 
+/* A list row's headline is small and repeated down the column, so it sits a
+   step lighter than an article's title. */
+.headline.headline-row {
+  font-weight: min(var(--headline-weight), 700);
+}
+
+.headline.headline-row.headline-read {
+  font-weight: min(var(--headline-weight-read), 500);
+}
+
 /* Article content styling */
 .article-content {
   @apply prose prose-slate dark:prose-invert max-w-none font-reading;

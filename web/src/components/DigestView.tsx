@@ -36,7 +36,7 @@ function DigestArticleRow({ article }: { article: DigestArticle }) {
               rel="noopener noreferrer"
               className="text-sm hover:underline leading-tight"
             >
-              <span className="headline">{article.title}</span>
+              <span className="headline headline-row">{article.title}</span>
             </a>
             {article.story_group_size > 1 && (
               <Badge variant="secondary" className="text-xs shrink-0">
