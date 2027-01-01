@@ -37,6 +37,7 @@ final class TypeThemeSettingsTests: XCTestCase {
             accessibilityContrast: false, reduceTransparency: false)
         XCTAssertTrue(css.contains("font-family: 'Libre Franklin'"))
         XCTAssertTrue(css.contains("font-family: 'Newsreader'"))
-        XCTAssertTrue(css.contains("font-weight: 800"))
+        XCTAssertTrue(css.contains("font-weight: 700"))
+        XCTAssertFalse(css.contains("font-weight: 800"))
     }
 }

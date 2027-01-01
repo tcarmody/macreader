@@ -17,8 +17,14 @@ struct StoryThumbnail: View {
                     .frame(width: height * 4 / 3, height: height)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.separator, lineWidth: 0.5))
+            } else {
+                // A definite size while loading and on failure. Left to
+                // itself, the empty AsyncImage is as wide as the row will
+                // give it and squeezes the headline to a sliver.
+                Color.clear.frame(width: 0, height: 0)
             }
         }
+        .fixedSize()
         .accessibilityHidden(true)
     }
 }
@@ -133,6 +139,9 @@ struct ReaderRow: View {
                         .lineLimit(appState.settings.listDensity == .spacious ? 3 : 2)
                 }
             }
+            // The text takes the row's width first; the picture keeps its own.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             // Compact rows are one line of text; a picture would double them.
             if let imageURL, appState.settings.listDensity != .compact {
                 StoryThumbnail(url: imageURL, height: appState.settings.listDensity == .spacious ? 60 : 48)
