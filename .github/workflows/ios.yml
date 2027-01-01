@@ -1,0 +1,54 @@
+# Builds Reader for iOS and runs the Swift tests on a GitHub-hosted Mac, so a
+# change to the app is checked without anyone's laptop.
+#
+# Needs no secrets: the tests stub the network, and the Simulator build is
+# signed ad hoc. Runs only when the Swift package or this file changes.
+
+name: Reader app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/Reader/**
+      - Makefile
+      - .github/workflows/ios.yml
+  pull_request:
+    paths:
+      - app/Reader/**
+      - Makefile
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    # One image per Xcode major version; the app needs Xcode 27 (iOS 26 SDK
+    # and later, Swift 6.2 language features).
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show the toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Run the Swift tests (macOS)
+        working-directory: app/Reader
+        run: swift test
+
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Build for the iOS Simulator
+        run: make ios IOS_DEVELOPER_DIR="$(xcode-select -p)"
