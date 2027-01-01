@@ -111,8 +111,15 @@ this, so iOS changes are built on a Mac.
   Unread and All. Not in Low Data Mode, and not for search results. An
   article with no saved copy says so in the reader instead of an alert. Launching
   offline shows the saved copies under an "Offline" bar and checks every
-  15 seconds until the backend answers. Changes made offline (read, save,
-  Featured) fail and are not queued. The Mac client has no cache.
+  15 seconds until the backend answers. Read and saved states set offline
+  (mark read or unread, save, Mark All as Read) show at once and wait in
+  Application Support (`Services/OfflineChanges.swift`, one state per
+  article and field, the latest wins). They are sent when the backend
+  answers again, before the lists reload (`syncOfflineChanges`). Saving
+  is a toggle on the backend, so a sync toggles, reads the reply, and
+  toggles back if it landed wrong. Other changes made offline (Featured,
+  the Library, Ask) still fail with a message. The Mac client has no
+  cache and no queue.
 - Background refresh (`iOS/MobileBackgroundRefresh.swift`): when iOS gives
   the app a turn, it loads the feeds and the first page of All Articles
   and Unread, which the offline cache saves. Scheduled each time the app

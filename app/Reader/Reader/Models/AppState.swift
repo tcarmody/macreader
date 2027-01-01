@@ -103,6 +103,10 @@ class AppState: ObservableObject {
     internal var offlineSaveTask: Task<Void, Never>?
     /// iOS: the selected article has no saved copy and there is no network.
     @Published var selectedArticleUnavailableOffline = false
+    /// iOS: read and saved states set offline, waiting to be sent, by article id.
+    @Published var pendingOfflineChanges: [Int: OfflineChange] = [:]
+    internal var offlineChangeStore = OfflineChangeStore.shared
+    internal var isSyncingOfflineChanges = false
     private var networkCancellable: AnyCancellable?
 
     // UI state
@@ -435,6 +439,11 @@ class AppState: ObservableObject {
         isLoading = true
         error = nil
 
+        #if os(iOS)
+        // First, so the lists loaded below already have these changes.
+        await syncOfflineChanges()
+        #endif
+
         do {
             async let feedsTask = apiClient.getFeeds()
             async let articlesTask = loadArticlesForCurrentFilter()
@@ -443,6 +452,9 @@ class AppState: ObservableObject {
             feeds = try await feedsTask
             articles = try await articlesTask
             settings = settings.adoptingServerFields(from: try await settingsTask)
+            #if os(iOS)
+            applyOfflineChanges()
+            #endif
 
             let feedURLs = feeds.map { $0.url }
             Task.detached {

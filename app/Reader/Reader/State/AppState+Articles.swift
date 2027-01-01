@@ -55,6 +55,9 @@ extension AppState {
 
             let newArticles = try await loadArticlesForCurrentFilter()
             articles = newArticles
+            #if os(iOS)
+            applyOfflineChanges()
+            #endif
 
             // If we got fewer than page size, no more to load
             hasMoreArticles = newArticles.count >= Self.articlesPageSize
@@ -96,6 +99,9 @@ extension AppState {
                 let existingIds = Set(articles.map { $0.id })
                 let uniqueNewArticles = moreArticles.filter { !existingIds.contains($0.id) }
                 articles.append(contentsOf: uniqueNewArticles)
+                #if os(iOS)
+                applyOfflineChanges()
+                #endif
                 currentArticleOffset += moreArticles.count
                 hasMoreArticles = moreArticles.count >= Self.articlesPageSize
             }
@@ -123,6 +129,14 @@ extension AppState {
             }
 
             selectedArticleDetail = detail
+            #if os(iOS)
+            if isShowingSavedCopies {
+                // A saved copy can be older than the list's row.
+                selectedArticleDetail?.isRead = article.isRead
+                selectedArticleDetail?.isBookmarked = article.isBookmarked
+            }
+            applyOfflineChanges()
+            #endif
 
             if settings.markReadOnOpen && !article.isRead {
                 // The article is on screen; failing to mark it read (offline,
@@ -164,7 +178,20 @@ extension AppState {
     }
 
     func markRead(articleId: Int, isRead: Bool = true) async throws {
-        try await apiClient.markRead(articleId: articleId, isRead: isRead)
+        do {
+            try await apiClient.markRead(articleId: articleId, isRead: isRead)
+        } catch {
+            #if os(iOS)
+            if error.isOffline {
+                queueOfflineChange(articleIds: [articleId], isRead: isRead)
+                return
+            }
+            #endif
+            throw error
+        }
+        #if os(iOS)
+        forgetOfflineChanges(articleIds: [articleId], read: true)
+        #endif
 
         if let index = articles.firstIndex(where: { $0.id == articleId }) {
             articles[index].isRead = isRead
@@ -178,7 +205,24 @@ extension AppState {
     }
 
     func toggleBookmark(articleId: Int) async throws {
-        let result = try await apiClient.toggleBookmark(articleId: articleId)
+        let result: APIClient.BookmarkResponse
+        do {
+            result = try await apiClient.toggleBookmark(articleId: articleId)
+        } catch {
+            #if os(iOS)
+            // Offline: keep the state the user asked for and send it later.
+            let current = articles.first(where: { $0.id == articleId })?.isBookmarked
+                ?? (selectedArticleDetail?.id == articleId ? selectedArticleDetail?.isBookmarked : nil)
+            if error.isOffline, let current {
+                queueOfflineChange(articleIds: [articleId], isBookmarked: !current)
+                return
+            }
+            #endif
+            throw error
+        }
+        #if os(iOS)
+        forgetOfflineChanges(articleIds: [articleId], bookmark: true)
+        #endif
 
         if let index = articles.firstIndex(where: { $0.id == articleId }) {
             articles[index].isBookmarked = result.isBookmarked
@@ -435,7 +479,20 @@ extension AppState {
     func bulkMarkRead(articleIds: [Int], isRead: Bool = true) async throws {
         guard !articleIds.isEmpty else { return }
 
-        try await apiClient.bulkMarkRead(articleIds: articleIds, isRead: isRead)
+        do {
+            try await apiClient.bulkMarkRead(articleIds: articleIds, isRead: isRead)
+        } catch {
+            #if os(iOS)
+            if error.isOffline {
+                queueOfflineChange(articleIds: articleIds, isRead: isRead)
+                return
+            }
+            #endif
+            throw error
+        }
+        #if os(iOS)
+        forgetOfflineChanges(articleIds: articleIds, read: true)
+        #endif
 
         for articleId in articleIds {
             if let index = articles.firstIndex(where: { $0.id == articleId }) {

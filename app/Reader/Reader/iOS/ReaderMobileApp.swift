@@ -48,6 +48,7 @@ struct MobileRootView: View {
         appState.stopServer()
         try? KeychainService.shared.deleteBackendAPIKey()
         OfflineResponseCache.shared.removeAll()
+        appState.clearOfflineChanges()
         appState.apiClient = APIClient()
         appState.articles = []
         appState.feeds = []
