@@ -733,3 +733,8 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* A heading reached from the outline stops below the reading-progress strip. */
+.article-content [data-outline] {
+  scroll-margin-top: 2.75rem;
+}
