@@ -144,7 +144,8 @@ struct MobileReaderView: View {
                 .foregroundStyle(theme.palette.secondaryTextColor)
             // Authors get their own line: a long list is cut short without
             // hiding the source, age and reading time above it.
-            if let author = detail.author, !author.isEmpty {
+            // Some feeds give the site's domain as the author; that says nothing.
+            if let author = detail.author, !author.isEmpty, detail.url.host()?.hasSuffix(author.lowercased()) != true {
                 Text(author)
                     .font(.subheadline)
                     .lineLimit(2)

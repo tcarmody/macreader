@@ -56,7 +56,11 @@ struct MobileShellView: View {
             // Set the new filter before leaving the Library: leaving it while
             // it is still selected falls back to All Articles.
             appState.selectedFilter = pinned?.filter ?? filter
-            if appState.showLibrary { appState.deselectLibrary() }
+            if appState.showLibrary {
+                // A Library search must not carry over to the articles.
+                appState.searchQuery = ""
+                appState.deselectLibrary()
+            }
             if let pinned {
                 // The Mac's sidebar runs a pinned search when it becomes
                 // selected; here the shell does.

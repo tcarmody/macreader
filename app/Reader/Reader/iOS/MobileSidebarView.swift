@@ -93,6 +93,9 @@ struct MobileSidebarView: View {
         Label(title, systemImage: symbol)
             .badge(count)
             .tag(filter)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(count > 0 ? "\(count) unread" : "")
             .accessibilityAddTraits(.isButton)
     }
 
@@ -100,6 +103,9 @@ struct MobileSidebarView: View {
         Label(feed.name, systemImage: feed.fetchError == nil ? "dot.radiowaves.up.forward" : "exclamationmark.triangle")
             .badge(feed.unreadCount)
             .tag(ArticleFilter.feed(feed.id))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(feed.name)
+            .accessibilityValue(feed.unreadCount > 0 ? "\(feed.unreadCount) unread" : "")
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(feed.fetchError == nil ? "" : "This feed's last fetch failed")
     }

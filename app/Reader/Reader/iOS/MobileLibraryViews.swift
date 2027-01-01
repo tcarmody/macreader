@@ -9,12 +9,15 @@ struct MobileLibraryListView: View {
     @Binding var selectedItemID: LibraryItem.ID?
     @State private var showAddLink = false
     @State private var pendingDelete: LibraryItem?
+    /// The query the list on screen was loaded for.
+    @State private var lastSearched = ""
 
     var body: some View {
         List(selection: $selectedItemID) {
             ForEach(appState.visibleLibraryItems) { item in
                 MobileLibraryRow(item: item, density: appState.settings.listDensity)
                     .tag(item.id)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button {
                             appState.performAction {
@@ -58,6 +61,17 @@ struct MobileLibraryListView: View {
             }
         }
         .refreshable { await appState.loadLibraryItems() }
+        // The Library needs a search field of its own: without one, the
+        // article list loses its field after a visit here.
+        .searchable(text: $appState.searchQuery, prompt: "Search the Library")
+        .autocorrectionDisabled()
+        .task(id: appState.searchQuery) {
+            guard appState.searchQuery != lastSearched else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            lastSearched = appState.searchQuery
+            await appState.loadLibraryItems()
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
