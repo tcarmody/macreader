@@ -138,6 +138,7 @@ Routes and their prefixes:
 - `GET /search` — full-text search (Tantivy primary, FTS5 fallback); supports `include_summaries` param. Always global — clients must not re-apply a sidebar/feed filter on top of the results
 - `GET /admin/search/status`, `POST /admin/search/rebuild` — index health and full rebuild (API-key gated via `verify_api_key`)
 - `GET/PUT /settings` — application settings
+- `GET /auth/login/{provider}`, `GET /auth/callback/{provider}`, `GET /auth/status` — Google/GitHub sign-in. The web gets its session token in the redirect. A native app adds `client=apple&code_challenge=…`, comes back to `reader://auth?code=…`, and trades the one-time code and its verifier at `POST /auth/token`; `POST /auth/refresh` renews a token (`NATIVE_REDIRECTS` in `backend/oauth.py` lists the apps)
 
 ## Testing
 
@@ -151,7 +152,7 @@ Tests use pytest with pytest-asyncio. Test files in `backend/tests/`:
 - `test_reader_gates.py` — routes a signed-in reader must be refused (archive, refresh, Gmail, briefs, Composer), and by-id actions on stories a reader can't see
 - Fixtures in `conftest.py` provide in-memory test database and test client
 
-**Admin-sensitive tests must pin `ADMIN_EMAILS`.** It is empty by default, which means "no restriction" — every user, including one meant to stand in for a reader, resolves as admin and the assertions pass vacuously. Set it explicitly in the fixture (`monkeypatch.setattr(config, "ADMIN_EMAILS", {...})`), as `test_feed_visibility.py` does.
+**Admin-sensitive tests must pin `ADMIN_EMAILS`.** It is empty by default, and with sign-in off (as in most fixtures) that means "no restriction" — every user, including one meant to stand in for a reader, resolves as admin and the assertions pass vacuously. Set it explicitly in the fixture (`monkeypatch.setattr(config, "ADMIN_EMAILS", {...})`), as `test_feed_visibility.py` does.
 
 ### Bug Fix Workflow
 
@@ -166,7 +167,8 @@ Local runs (`make run`, the Mac app) get these from Railway's `development` envi
 - `AUTH_API_KEY`: Shared API key for macOS app and direct API access
 - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`: LLM providers
 - `ANTHROPIC_WORKSPACE_ID`: Sent as the `anthropic-workspace-id` header on every Anthropic request. Required when the key isn't scoped to a workspace — the Console's default for new personal keys (`sk-ant-usr-…`), which otherwise get a 400 on every call. Leave unset for a single-workspace key.
-- `ADMIN_EMAILS`: Comma-separated emails that get admin privileges (OAuth users). **No default, and fails open** — empty means every authenticated user is an admin. The deployment environment (Railway service variable) is the single source of truth; never reintroduce a hardcoded default in `config.py`. API-key clients are always admin.
+- `ADMIN_EMAILS`: Comma-separated emails that get admin privileges (OAuth users). **No default.** Empty means every user is an admin only while Google/GitHub sign-in is off (local development); with sign-in on, empty means no OAuth user is an admin (`auth.is_admin_email`). The deployment environment (Railway service variable) is the single source of truth; never reintroduce a hardcoded default in `config.py`. API-key clients are always admin.
+- `OAUTH_ALLOWED_EMAILS`: The invite list: addresses and `*@domain` wildcards that may sign in (empty = anyone with a Google or GitHub account). Checked at sign-in and on every request, so removing an address cuts off the tokens it already holds.
 - `SEARCH_REBUILD_ON_START`: Rebuild the Tantivy index at startup (default false)
 - `CORS_ORIGINS`: Allowed origins for web frontend
 - `PORT`: Server port (default 5005)

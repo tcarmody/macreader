@@ -220,6 +220,21 @@ def get_current_user(
     )
 
 
+def is_admin_email(email: str) -> bool:
+    """Whether a signed-in (OAuth) user with this email is an admin.
+
+    With ADMIN_EMAILS set, only the listed addresses. With it empty, everyone
+    is an admin only while OAuth sign-in is off (local development, or an
+    API-key-only deployment). Once people can sign in with Google or GitHub, an
+    empty list means no OAuth user is an admin: a missing or misspelled
+    variable locks the curator's web tools instead of handing them to every
+    reader. API-key clients are admins either way.
+    """
+    if config.ADMIN_EMAILS:
+        return email.lower() in config.ADMIN_EMAILS
+    return not config.OAUTH_ENABLED
+
+
 def require_admin(
     request: Request,
     db: "Database" = Depends(get_db),
@@ -231,12 +246,12 @@ def require_admin(
     Admin access is granted to:
     1. API key users (backwards compatibility - trusted clients like macOS app)
     2. OAuth users whose email is in ADMIN_EMAILS
-    3. All users when ADMIN_EMAILS is empty (no restriction configured)
+    3. All users when ADMIN_EMAILS is empty and OAuth sign-in is off
 
     Returns:
         User ID if admin, raises 403 otherwise
     """
-    if not config.ADMIN_EMAILS:
+    if not config.ADMIN_EMAILS and not config.OAUTH_ENABLED:
         return user_id
 
     user = db.users.get_by_id(user_id)
@@ -250,7 +265,7 @@ def require_admin(
     if user.provider == "api_key":
         return user_id
 
-    if user.email.lower() in config.ADMIN_EMAILS:
+    if is_admin_email(user.email):
         return user_id
 
     raise HTTPException(
@@ -261,14 +276,14 @@ def require_admin(
 
 def is_admin_user(db: "Database", user_id: int) -> bool:
     """Check if a user has admin privileges (non-dependency helper)."""
-    if not config.ADMIN_EMAILS:
+    if not config.ADMIN_EMAILS and not config.OAUTH_ENABLED:
         return True
     user = db.users.get_by_id(user_id)
     if not user:
         return False
     if user.provider == "api_key":
         return True
-    return user.email.lower() in config.ADMIN_EMAILS
+    return is_admin_email(user.email)
 
 
 # Header an admin client sets to faithfully preview the non-admin web
