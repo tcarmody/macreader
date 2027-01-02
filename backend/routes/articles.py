@@ -52,6 +52,21 @@ def require_article_visible(article, db: Database, admin: bool):
     return article
 
 
+def require_article_for_viewer(article, db: Database, admin: bool, user_id: int):
+    """404 unless the caller may act on this article.
+
+    A Library item belongs to one user: only its owner (or an admin) may use
+    it. A feed article follows the reader allowlist (require_article_visible).
+    Use this on by-id routes that read or change an article, so a reader can't
+    reach a private feed's story by guessing its id.
+    """
+    if article.user_id is not None:
+        if admin or article.user_id == user_id:
+            return article
+        raise HTTPException(status_code=404, detail="Article not found")
+    return require_article_visible(article, db, admin)
+
+
 async def resolve_fetch_url(article, db: Database, use_aggregator_url: bool) -> str:
     """Resolve the URL to fetch for an article.
 
@@ -269,7 +284,8 @@ async def mark_all_read(
 
 @router.get("/duplicates")
 async def get_duplicates(
-    db: Annotated[Database, Depends(get_db)]
+    db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """Get information about duplicate articles (same content across feeds).
 
@@ -310,6 +326,7 @@ async def get_article_stats(
 async def archive_old_articles(
     db: Annotated[Database, Depends(get_db)],
     days: int = Query(default=30, ge=1, le=365, description="Archive articles older than this many days"),
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """Archive (delete) old shared articles.
 
@@ -406,6 +423,8 @@ async def unfeature_article(
 async def fetch_article_content(
     article_id: int,
     db: Annotated[Database, Depends(get_db)],
+    user_id: Annotated[int, Depends(get_current_user)],
+    viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
     force_archive: bool = Query(default=False, description="Force archive lookup for paywalled content"),
     force_js: bool = Query(default=False, description="Force JavaScript rendering"),
     use_aggregator_url: bool = Query(default=False, description="Use aggregator URL instead of source URL"),
@@ -427,6 +446,7 @@ async def fetch_article_content(
         use_aggregator_url: Fetch from aggregator URL instead of source (default: False)
     """
     article = require_article(db.get_article(article_id))
+    require_article_for_viewer(article, db, viewer_admin, user_id)
     fetch_url = await resolve_fetch_url(article, db, use_aggregator_url)
 
     try:
@@ -474,6 +494,7 @@ async def extract_from_html(
     article_id: int,
     request: ExtractFromHTMLRequest,
     db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> ArticleDetailResponse:
     """
     Extract article content from pre-fetched HTML.
@@ -518,14 +539,18 @@ async def summarize_article_endpoint(
     article_id: int,
     db: Annotated[Database, Depends(get_db)],
     background_tasks: BackgroundTasks,
+    user_id: Annotated[int, Depends(get_current_user)],
+    viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
     x_preferred_provider: Annotated[str | None, Header()] = None,
 ) -> dict:
     """Generate or regenerate summary for an article."""
+    article = require_article(db.get_article(article_id))
+    require_article_for_viewer(article, db, viewer_admin, user_id)
+
     summarizer = select_summarizer(x_preferred_provider)
     if not summarizer:
         raise HTTPException(status_code=503, detail="Summarization not configured")
 
-    article = require_article(db.get_article(article_id))
     content = require_sufficient_content(
         article.content,
         "Article has insufficient content. Try using 'Fetch Source Article' first."
@@ -555,6 +580,7 @@ async def generate_article_brief(
     article_id: int,
     request: BriefRequest,
     db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> BriefResponse:
     """Generate a newsletter-ready brief for an article at a specific length and tone.
 
@@ -616,13 +642,17 @@ async def generate_article_brief(
 async def find_related_links(
     article_id: int,
     db: Annotated[Database, Depends(get_db)],
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    user_id: Annotated[int, Depends(get_current_user)],
+    viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
 ) -> dict:
     """Find related links for an article using Exa neural search."""
+    article = require_article(db.get_article(article_id))
+    require_article_for_viewer(article, db, viewer_admin, user_id)
+
     if not state.exa_service:
         raise HTTPException(status_code=503, detail="Related links feature not configured")
 
-    article = require_article(db.get_article(article_id))
 
     # Import here to avoid circular dependency
     from ..tasks import fetch_related_links_task
@@ -668,6 +698,7 @@ async def _promote_article(article, db: Database) -> dict:
 async def promote_to_composer(
     article_id: int,
     db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """Promote an article to the Composer research workbench."""
     article = require_article(db.get_article(article_id))
@@ -677,6 +708,7 @@ async def promote_to_composer(
 @router.post("/promote-by-ref")
 async def promote_to_composer_by_ref(
     db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)],
     ref: str = Query(..., description="Article id (numeric) or URL"),
 ) -> dict:
     """Promote by an opaque reference — Composer's refresh roundtrip uses
@@ -694,7 +726,8 @@ async def promote_to_composer_by_ref(
 async def extract_source_url(
     article_id: int,
     db: Annotated[Database, Depends(get_db)],
-    force: bool = Query(default=False, description="Re-extract even if source_url exists")
+    force: bool = Query(default=False, description="Re-extract even if source_url exists"),
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> ExtractSourceResponse:
     """
     Extract original source URL for an aggregator article.

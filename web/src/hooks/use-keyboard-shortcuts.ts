@@ -1,6 +1,6 @@
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useAppStore } from '@/store/app-store'
-import { useMarkArticleRead, useToggleBookmark, useRefreshFeeds } from '@/hooks/use-queries'
+import { useMarkArticleRead, useToggleBookmark, useRefreshFeeds, useAuthStatus } from '@/hooks/use-queries'
 import { useArticleList } from '@/hooks/use-article-list'
 import { neighbor, nextUnread } from '@/lib/article-list'
 import type { Article } from '@/types'
@@ -26,6 +26,8 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions = {}) 
   const markRead = useMarkArticleRead()
   const toggleBookmark = useToggleBookmark()
   const refreshFeeds = useRefreshFeeds()
+  const { data: authStatus } = useAuthStatus()
+  const isAdmin = authStatus?.is_admin ?? false
 
   const open = (article: Article | undefined) => {
     if (!article) return
@@ -85,9 +87,10 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions = {}) 
   }, { preventDefault: true }, [selectedArticleId, articles])
 
   // Action - r (refresh feeds)
+  // Admins only: the backend refuses a refresh from a reader.
   useHotkeys('r', () => {
-    refreshFeeds.mutate()
-  }, { preventDefault: true }, [refreshFeeds])
+    if (isAdmin) refreshFeeds.mutate()
+  }, { preventDefault: true }, [refreshFeeds, isAdmin])
 
   // Search - / (focus search)
   useHotkeys('/', () => {

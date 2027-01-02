@@ -520,10 +520,12 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
             <Download className="h-4 w-4 mr-2" />
             Fetch Content
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setShowPasteDialog(true)}>
-            <ClipboardPaste className="h-4 w-4 mr-2" />
-            Paste from Browser
-          </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem onClick={() => setShowPasteDialog(true)}>
+              <ClipboardPaste className="h-4 w-4 mr-2" />
+              Paste from Browser
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -856,14 +858,16 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
                       </>
                     )}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowPasteDialog(true)}
-                  >
-                    <ClipboardPaste className="h-4 w-4 mr-2" />
-                    Paste from Browser
-                  </Button>
+                  {isAdmin && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowPasteDialog(true)}
+                    >
+                      <ClipboardPaste className="h-4 w-4 mr-2" />
+                      Paste from Browser
+                    </Button>
+                  )}
                 </div>
                 <p className="mt-4 text-sm">
                   Or{' '}

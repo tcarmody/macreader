@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from ..auth import verify_api_key, get_current_user, viewer_is_admin
+from ..auth import verify_api_key, get_current_user, require_admin, viewer_is_admin
 from ..config import state, get_db
 from ..database import Database
 from ..schemas import (
@@ -36,6 +36,7 @@ router = APIRouter(
 async def generate_briefs_batch(
     request: BatchBriefRequest,
     db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)],
     user_id: Annotated[int, Depends(get_current_user)],
     viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
 ) -> BatchBriefResponse:
