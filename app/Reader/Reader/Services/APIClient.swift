@@ -5,6 +5,8 @@ import Foundation
 @MainActor
 final class APIClient {
     private let baseURL: URL
+    /// What this client signs its requests with. Nil when not signed in.
+    let credential: BackendCredential?
     private let session: URLSession
     private let retryDelays: [TimeInterval]
     private let reconnect: BackendReconnectState
@@ -20,23 +22,25 @@ final class APIClient {
     /// container, then starting and warming up the new one).
     nonisolated static let defaultRetryDelays: [TimeInterval] = [1, 2, 4, 8, 10, 10, 10, 15, 15, 15]
 
-    /// - Parameters:
-    ///   - baseURL: backend to talk to (defaults to the shared hosted backend).
-    ///   - apiKey: the shared `AUTH_API_KEY`; attached as `X-API-Key` on every
-    ///     request. Defaults to the value stored in the Keychain.
+    /// Where "View as reader" is kept. An admin's app then asks the backend
+    /// for exactly what a reader would see.
+    nonisolated static let viewAsReaderKey = "viewAsReader"
+
+    /// A client signed in with whatever is in the Keychain: the shared
+    /// `AUTH_API_KEY`, or a reader's session token.
     convenience init(baseURL: URL = APIClient.defaultBaseURL) {
+        let stored = BackendCredential.stored()
+        let preview = UserDefaults.standard.bool(forKey: APIClient.viewAsReaderKey)
         #if os(iOS)
-        self.init(baseURL: baseURL, apiKey: KeychainService.shared.backendAPIKey(), offlineCache: .shared)
+        self.init(baseURL: baseURL, credential: stored, readerPreview: preview, offlineCache: .shared)
         #else
-        self.init(baseURL: baseURL, apiKey: KeychainService.shared.backendAPIKey())
+        self.init(baseURL: baseURL, credential: stored, readerPreview: preview)
         #endif
     }
 
     /// - Parameters:
-    ///   - retryDelays: pauses between attempts while the backend is
-    ///     restarting; an empty list turns retrying off.
-    ///   - reconnect: told while a request is retrying, so the UI can say so.
-    init(
+    ///   - apiKey: the shared `AUTH_API_KEY`; attached as `X-API-Key` on every request.
+    convenience init(
         baseURL: URL = APIClient.defaultBaseURL,
         apiKey: String?,
         session: URLSession? = nil,
@@ -44,15 +48,67 @@ final class APIClient {
         reconnect: BackendReconnectState = .shared,
         offlineCache: OfflineResponseCache? = nil
     ) {
+        self.init(
+            baseURL: baseURL,
+            credential: apiKey.flatMap { $0.isEmpty ? nil : .apiKey($0) },
+            session: session,
+            retryDelays: retryDelays,
+            reconnect: reconnect,
+            offlineCache: offlineCache
+        )
+    }
+
+    /// - Parameters:
+    ///   - retryDelays: pauses between attempts while the backend is
+    ///     restarting; an empty list turns retrying off.
+    ///   - reconnect: told while a request is retrying, so the UI can say so.
+    ///   - credential: the API key or session token sent with every request.
+    ///   - readerPreview: send `X-Reader-Preview`, so an admin sees what a
+    ///     reader sees. It can only lower what the backend returns.
+    init(
+        baseURL: URL = APIClient.defaultBaseURL,
+        credential: BackendCredential?,
+        readerPreview: Bool = false,
+        session: URLSession? = nil,
+        retryDelays: [TimeInterval] = APIClient.defaultRetryDelays,
+        reconnect: BackendReconnectState = .shared,
+        offlineCache: OfflineResponseCache? = nil
+    ) {
         self.baseURL = baseURL
+        self.credential = credential
         let config = URLSessionConfiguration.default
-        if let apiKey, !apiKey.isEmpty {
-            config.httpAdditionalHeaders = ["X-API-Key": apiKey]
-        }
+        config.httpAdditionalHeaders = Self.headers(credential: credential, readerPreview: readerPreview)
         self.session = session ?? URLSession(configuration: config)
         self.retryDelays = retryDelays
         self.reconnect = reconnect
         self.offlineCache = offlineCache
+    }
+
+    /// The headers that say who is asking and how much they should see.
+    nonisolated static func headers(credential: BackendCredential?, readerPreview: Bool) -> [String: String] {
+        var headers = credential?.headers ?? [:]
+        if readerPreview { headers["X-Reader-Preview"] = "1" }
+        return headers
+    }
+
+    // MARK: - Account
+
+    /// Who the backend says this app is: the role and the paid features.
+    func getAuthStatus() async throws -> AuthStatus {
+        return try await get(path: "/auth/status", retry: false)
+    }
+
+    /// Finishes app sign-in: trades the one-time code for a session token.
+    func exchangeLoginCode(_ code: String, verifier: String) async throws -> SessionTokenResponse {
+        return try await post(
+            path: "/auth/token",
+            body: LoginCodeExchange(code: code, codeVerifier: verifier)
+        )
+    }
+
+    /// Trades this client's session token for a fresh one.
+    func refreshSession() async throws -> SessionTokenResponse {
+        return try await post(path: "/auth/refresh")
     }
 
     // MARK: - Health

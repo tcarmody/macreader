@@ -17,6 +17,17 @@ macOS 26.
 
 ---
 
+## Accounts and roles
+
+The Mac app is the curator's, signed in with the backend API key. A reader can
+also sign in with Google or GitHub from Settings, AI, Backend Connection, when
+no key is set; the key wins when both are present. `AppState.account` holds
+the role and the paid features the backend grants (`/auth/status`), and
+`AppState.isReaderMode` and `can(_:)` are what views should ask, never the
+credential. View as Reader, in the same section, sends `X-Reader-Preview` so
+an admin sees the feeds and stories a reader would. Hiding the curator's tools
+from a reader is not built yet.
+
 ## Where things live
 
 | Surface | Location |

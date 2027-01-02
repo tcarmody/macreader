@@ -24,6 +24,8 @@ extension AppState {
         #if os(iOS)
         Task.detached(priority: .utility) { OfflineResponseCache.shared.prune() }
         #endif
+        await renewSession()
+        await loadAccount()
         await loadInitialData()
     }
 
@@ -97,7 +99,9 @@ extension AppState {
     func restartServer() async {
         serverStatus = .checking
         apiClient = APIClient()
+        account = .assumed(for: apiClient.credential)
         guard await connect() else { return }
+        await loadAccount()
         Task { await self.loadInitialData() }
     }
 
@@ -107,6 +111,7 @@ extension AppState {
     func updateBackendAPIKey(_ key: String) throws {
         try KeychainService.shared.saveBackendAPIKey(key)
         apiClient = APIClient()
+        account = .assumed(for: apiClient.credential)
     }
 
     func checkServerHealth() async {

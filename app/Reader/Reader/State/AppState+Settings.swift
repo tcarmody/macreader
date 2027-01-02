@@ -143,7 +143,8 @@ extension AppState {
     // MARK: - Archive
 
     func archiveOldArticlesIfEnabled() async {
-        guard settings.autoArchiveEnabled else { return }
+        // Archiving deletes shared articles; the backend refuses a reader.
+        guard settings.autoArchiveEnabled, account.isAdmin else { return }
 
         do {
             let result = try await apiClient.archiveOldArticles(

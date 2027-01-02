@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 import DPUI
 
-/// First launch: asks for the backend's API key, checks it against the
-/// backend, and keeps it in the Keychain.
+/// First launch. A reader signs in with Google or GitHub; the curator enters
+/// the backend's API key. Either is checked against the backend and kept in
+/// the Keychain.
 struct MobileSignInView: View {
     @EnvironmentObject private var appState: AppState
     let onSignedIn: () -> Void
@@ -21,6 +22,20 @@ struct MobileSignInView: View {
         NavigationStack {
             Form {
                 Section {
+                    ForEach(SignInProvider.allCases) { provider in
+                        Button {
+                            signIn(with: provider)
+                        } label: {
+                            Text("Sign In with \(provider.displayName)")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .disabled(isChecking)
+                    }
+                } footer: {
+                    Text("For readers. Your reading history and saved stories follow your account.")
+                }
+
+                Section {
                     SecureField("API key", text: $apiKey)
                         .textContentType(.password)
                         .textInputAutocapitalization(.never)
@@ -28,7 +43,7 @@ struct MobileSignInView: View {
                         .submitLabel(.go)
                         .onSubmit(signIn)
                 } header: {
-                    Text("Backend")
+                    Text("Curator")
                 } footer: {
                     Text("The same key the Mac app uses. It is kept in this device's Keychain.")
                 }
@@ -46,7 +61,7 @@ struct MobileSignInView: View {
                             if isChecking {
                                 ProgressView()
                             }
-                            Text(isChecking ? "Checking…" : "Sign In")
+                            Text(isChecking ? "Checking…" : "Sign In with Key")
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -63,6 +78,23 @@ struct MobileSignInView: View {
             .frame(maxWidth: .infinity)
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Reader")
+        }
+    }
+
+    private func signIn(with provider: SignInProvider) {
+        guard !isChecking else { return }
+        isChecking = true
+        failure = nil
+        Task {
+            defer { isChecking = false }
+            do {
+                try await appState.signIn(with: provider)
+                onSignedIn()
+            } catch SignInError.cancelled {
+                // They closed the sheet; nothing to report.
+            } catch {
+                failure = error.localizedDescription
+            }
         }
     }
 

@@ -219,6 +219,57 @@ extension KeychainService {
     var hasBackendAPIKey: Bool { backendAPIKey() != nil }
 }
 
+// MARK: - Reader Session Token
+
+/// The session token a reader gets from Google or GitHub sign-in. Kept beside
+/// the backend key, so the share extension can read either one.
+extension KeychainService {
+    private var sessionTokenAccount: String { "reader_session_token" }
+
+    func saveSessionToken(_ token: String) throws {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: sessionTokenAccount,
+        ]
+        SecItemDelete(base as CFDictionary)
+        var add = base
+        add[kSecValueData as String] = Data(token.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess else { throw KeychainError.saveFailed(status) }
+    }
+
+    func sessionToken() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: sessionTokenAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func deleteSessionToken() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: sessionTokenAccount,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainError.deleteFailed(status)
+        }
+    }
+
+    /// Signed in either way: the curator's key or a reader's session.
+    var hasBackendCredential: Bool { BackendCredential.stored(in: self) != nil }
+}
+
 // MARK: - Exa API Key
 
 /// The Exa neural search (`EXA_API_KEY`) credential for Related Links. Not an
