@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 
-from ..auth import verify_api_key
+from ..auth import verify_api_key, require_capability
 from ..config import state
 from ..services.summarizer_selection import select_summarizer
 from ..schemas import (
@@ -24,6 +24,7 @@ router = APIRouter(tags=["summarization"], dependencies=[Depends(verify_api_key)
 @router.post("/summarize")
 async def summarize_url(
     request: SummarizeRequest,
+    _can: Annotated[int, Depends(require_capability("summarize"))],
     x_preferred_provider: Annotated[str | None, Header()] = None,
 ) -> dict:
     """Summarize a single URL (any webpage, not just feeds)."""
@@ -58,6 +59,7 @@ async def summarize_url(
 @router.post("/summarize/batch")
 async def batch_summarize_urls(
     request: BatchSummarizeRequest,
+    _can: Annotated[int, Depends(require_capability("summarize"))],
     x_preferred_provider: Annotated[str | None, Header()] = None,
 ) -> BatchSummarizeResponse:
     """

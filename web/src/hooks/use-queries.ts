@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import * as api from '@/api/client'
-import type { FilterType, GroupBy, SortBy, Article, ArticleDetail, GroupedArticlesResponse, SavedSearch } from '@/types'
+import type { FilterType, GroupBy, SortBy, Article, ArticleDetail, GroupedArticlesResponse, SavedSearch, Capability } from '@/types'
 import { useSummarizationPolling } from './use-polling'
 
 // Query Keys
@@ -48,6 +48,20 @@ export function useAuthStatus() {
     staleTime: 30000,
     retry: false,  // Don't retry on 401
   })
+}
+
+// Which paid features (Ask, related links, on-demand summaries) this account
+// may start. Controls that start one are shown by capability, not by role;
+// what already exists (a summary, found links, an old chat) stays readable.
+export function useCapabilities(): Record<Capability, boolean> {
+  const { data: authStatus } = useAuthStatus()
+  const fallback = authStatus?.is_admin ?? false
+  const granted = authStatus?.capabilities
+  return {
+    ask: granted?.ask ?? fallback,
+    related: granted?.related ?? fallback,
+    summarize: granted?.summarize ?? fallback,
+  }
 }
 
 export function useLogout() {

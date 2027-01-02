@@ -22,12 +22,15 @@ interface ArticleChatProps {
   articleId: number
   isExpanded?: boolean
   onExpandedChange?: (expanded: boolean) => void
+  // Show the conversation so far without the box to ask more.
+  readOnly?: boolean
 }
 
 export function ArticleChat({
   articleId,
   isExpanded: externalIsExpanded,
-  onExpandedChange
+  onExpandedChange,
+  readOnly = false,
 }: ArticleChatProps) {
   const [internalIsExpanded, setInternalIsExpanded] = useState(false)
 
@@ -207,6 +210,7 @@ export function ArticleChat({
           </ScrollArea>
 
           {/* Input area */}
+          {!readOnly && (
           <div className="border-t border-blue-500/20 p-4">
             <div className="flex gap-2">
               <Input
@@ -246,6 +250,7 @@ export function ArticleChat({
               </p>
             )}
           </div>
+          )}
         </div>
       )}
 

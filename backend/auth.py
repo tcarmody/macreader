@@ -286,6 +286,47 @@ def is_admin_user(db: "Database", user_id: int) -> bool:
     return is_admin_email(user.email)
 
 
+# ─────────────────────────────────────────────────────────────
+# Capabilities: the features that cost money per use
+# ─────────────────────────────────────────────────────────────
+#
+# Ask, related links and on-demand summaries each call a paid service, so they
+# are granted one by one and not by role. Today only admins hold them. The plan
+# is for DeepLearning.AI Pro subscribers to get "ask" and "related" (never
+# "summarize") once there is a sign-in that can vouch for a subscription; that
+# becomes a second branch in capabilities_for(), and nothing else moves.
+# Readers still see summaries, related links and chats that already exist.
+CAPABILITIES = ("ask", "related", "summarize")
+
+
+def capabilities_for(db: "Database", user_id: int) -> dict[str, bool]:
+    """Which paid features this user may start."""
+    admin = is_admin_user(db, user_id)
+    return {name: admin for name in CAPABILITIES}
+
+
+def has_capability(db: "Database", user_id: int, name: str) -> bool:
+    return capabilities_for(db, user_id).get(name, False)
+
+
+def require_capability(name: str):
+    """A dependency that refuses (403) a user who lacks this capability."""
+    assert name in CAPABILITIES, name
+
+    def dependency(
+        db: "Database" = Depends(get_db),
+        user_id: int = Depends(get_current_user),
+    ) -> int:
+        if not has_capability(db, user_id, name):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This feature isn't available on your account.",
+            )
+        return user_id
+
+    return dependency
+
+
 # Header an admin client sets to faithfully preview the non-admin web
 # experience ("View as reader"). It only ever DOWNGRADES privileges for content
 # visibility — a non-admin sending it gains nothing — so it's safe to honor.

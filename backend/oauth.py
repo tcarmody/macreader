@@ -173,6 +173,9 @@ class OAuthStatus(BaseModel):
     github_enabled: bool
     user: Optional[UserSession] = None
     is_admin: bool = False
+    # Paid features this caller may start: "ask", "related", "summarize".
+    # Clients show those controls by capability, not by is_admin.
+    capabilities: dict[str, bool] = {}
 
 
 def create_session_cookie(user: UserSession, response: Response) -> None:
@@ -294,7 +297,7 @@ async def auth_status(
     x_api_key: Optional[str] = Header(default=None),
 ) -> OAuthStatus:
     """Get authentication status and available providers."""
-    from .auth import is_admin_email
+    from .auth import CAPABILITIES, is_admin_email
 
     user = get_session_from_cookie(request)
 
@@ -317,6 +320,8 @@ async def auth_status(
         github_enabled=bool(config.GITHUB_CLIENT_ID and config.GITHUB_CLIENT_SECRET),
         user=user,
         is_admin=is_admin,
+        # Admin-only for now; see auth.capabilities_for for what's planned.
+        capabilities={name: is_admin for name in CAPABILITIES},
     )
 
 

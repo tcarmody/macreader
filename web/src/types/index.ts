@@ -119,7 +119,14 @@ export interface OAuthStatus {
   github_enabled: boolean
   user: OAuthUser | null
   is_admin: boolean
+  // Paid features this account may start. Missing on an older backend.
+  capabilities?: Partial<Record<Capability, boolean>>
 }
+
+// Ask, related links and on-demand summaries each cost money per use, so the
+// backend grants them one by one (see auth.capabilities_for).
+export type Capability = 'ask' | 'related' | 'summarize'
+
 
 export interface StatsResponse {
   total_feeds: number
