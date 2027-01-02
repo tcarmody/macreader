@@ -14,6 +14,8 @@ struct AISettingsView: View {
     @State private var isSaving = false
     @State private var saveError: String?
     @State private var showBackendKeySheet = false
+    @State private var signInError: String?
+    @State private var isSigningIn = false
     @State private var backendKeyInput = ""
     @State private var showExaKeySheet = false
     @State private var exaKeyInput = ""
@@ -56,6 +58,43 @@ struct AISettingsView: View {
                         }
                         .buttonStyle(.link)
                     }
+                }
+                if let email = appState.account.email {
+                    HStack {
+                        Text("Signed In As")
+                        Spacer()
+                        Text(email)
+                            .foregroundStyle(.secondary)
+                        Button("Sign Out") {
+                            appState.signOutReader()
+                            Task { await appState.restartServer() }
+                        }
+                        .buttonStyle(.link)
+                    }
+                } else if !KeychainService.shared.hasBackendAPIKey {
+                    HStack {
+                        Text("Reader Account")
+                        Spacer()
+                        ForEach(SignInProvider.allCases) { provider in
+                            Button("Sign In with \(provider.displayName)") {
+                                signIn(with: provider)
+                            }
+                            .buttonStyle(.link)
+                            .disabled(isSigningIn)
+                        }
+                    }
+                }
+                if let signInError {
+                    Text(signInError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                if appState.account.isAdmin {
+                    Toggle("View as Reader", isOn: Binding(
+                        get: { appState.viewAsReader },
+                        set: { isOn in Task { await appState.setViewAsReader(isOn) } }
+                    ))
+                    .help("Show only the feeds and stories a reader can see")
                 }
                 Text("This app connects to the shared hosted backend. Featuring a story here makes it visible to everyone with an account.")
                     .font(.caption)
@@ -322,6 +361,22 @@ struct AISettingsView: View {
         // Reconnect + refresh in the background so the sheet never blocks on a
         // potentially long feed refresh.
         Task { await appState.startServer() }
+    }
+
+    private func signIn(with provider: SignInProvider) {
+        signInError = nil
+        isSigningIn = true
+        Task {
+            defer { isSigningIn = false }
+            do {
+                try await appState.signIn(with: provider)
+                await appState.startServer()
+            } catch SignInError.cancelled {
+                // They closed the sheet; nothing to report.
+            } catch {
+                signInError = error.localizedDescription
+            }
+        }
     }
 
     private func removeBackendKey() {

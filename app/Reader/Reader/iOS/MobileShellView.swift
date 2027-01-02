@@ -155,9 +155,24 @@ struct MobileSettingsView: View {
                         }
                     ))
                 }
-                Section("Backend") {
+                Section {
+                    if let email = appState.account.email {
+                        LabeledContent("Signed in as", value: email)
+                    }
                     LabeledContent("Status", value: appState.serverStatus.statusText)
+                    if appState.account.isAdmin {
+                        Toggle("View as Reader", isOn: Binding(
+                            get: { appState.viewAsReader },
+                            set: { isOn in Task { await appState.setViewAsReader(isOn) } }
+                        ))
+                    }
                     Button("Sign Out", role: .destructive, action: onSignOut)
+                } header: {
+                    Text("Account")
+                } footer: {
+                    if appState.account.isAdmin {
+                        Text("View as Reader shows only the feeds and stories a reader can see.")
+                    }
                 }
             }
             .navigationTitle("Settings")

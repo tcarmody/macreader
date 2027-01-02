@@ -7,10 +7,19 @@ project.
 
 ## What it is
 
-A native SwiftUI app for one person, the curator. It signs in to the hosted
-backend with the same API key as the Mac app, so it is the same backend user:
-read, saved and Featured state match the Mac with no sync code. Casual readers
-use the web app.
+A native SwiftUI app, built first for one person, the curator. The curator
+signs in to the hosted backend with the same API key as the Mac app, so it is
+the same backend user: read, saved and Featured state match the Mac with no
+sync code.
+
+Since January 2027 a reader can sign in too, with Google or GitHub (decided
+Jan 2, 2027: reader mode is for other people, with a View as Reader switch for
+the curator). The sign-in screen offers both ways in. A reader's session token
+sits in the Keychain beside the key (`BackendCredential`), the backend says
+what the account may do (`AccountStatus`, from `/auth/status`), and
+`AppState.isReaderMode` and `can(_:)` are what views should ask. Settings has
+View as Reader for an admin. The reader layout itself, hiding the curator's
+tools, is not built yet: a reader who taps one gets the backend's refusal.
 
 Reading and curating are in scope. Setting up and administering the reader
 (feed management beyond adding a feed, OPML, newsletter and Gmail setup, AI

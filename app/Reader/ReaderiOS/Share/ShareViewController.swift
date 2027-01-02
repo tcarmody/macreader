@@ -41,7 +41,7 @@ final class ShareModel: ObservableObject {
     @Published var phase: Phase = .working
 
     func save(from items: [NSExtensionItem]) async {
-        guard let key = SharedBackendKey.read() else {
+        guard let headers = SharedBackendKey.headers() else {
             phase = .failed("Open Reader and sign in first.")
             return
         }
@@ -50,7 +50,7 @@ final class ShareModel: ObservableObject {
             return
         }
         do {
-            let title = try await LibraryUpload.add(url, apiKey: key)
+            let title = try await LibraryUpload.add(url, headers: headers)
             phase = .saved(title)
         } catch {
             phase = .failed(error.localizedDescription)
@@ -124,11 +124,21 @@ struct ShareView: View {
 /// Reads the backend key the app saved. The service and account match
 /// `KeychainService` in ReaderKit.
 enum SharedBackendKey {
-    static func read() -> String? {
+    /// What to sign the request with: the curator's key, or else a reader's
+    /// session token. The same order as `BackendCredential.stored()`.
+    static func headers() -> [String: String]? {
+        if let key = read(account: "backend_api_key") { return ["X-API-Key": key] }
+        if let token = read(account: "reader_session_token") {
+            return ["Authorization": "Bearer \(token)"]
+        }
+        return nil
+    }
+
+    static func read(account: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "com.datapointsai.apikeys",
-            kSecAttrAccount as String: "backend_api_key",
+            kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -150,7 +160,7 @@ enum LibraryUpload {
     }
 
     /// Returns the saved item's title.
-    static func add(_ link: URL, apiKey: String) async throws -> String {
+    static func add(_ link: URL, headers: [String: String]) async throws -> String {
         var components = URLComponents(url: baseURL.appendingPathComponent("/standalone/url"),
                                        resolvingAgainstBaseURL: true)!
         components.queryItems = [URLQueryItem(name: "auto_summarize", value: "true")]
@@ -158,7 +168,7 @@ enum LibraryUpload {
         request.httpMethod = "POST"
         request.timeoutInterval = 60
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpBody = try JSONSerialization.data(withJSONObject: ["url": link.absoluteString])
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -167,7 +177,7 @@ enum LibraryUpload {
         }
         guard (200...299).contains(http.statusCode) else {
             if http.statusCode == 401 || http.statusCode == 403 {
-                throw Failure(errorDescription: "The backend refused the key. Sign in again in Reader.")
+                throw Failure(errorDescription: "The backend refused the sign-in. Open Reader and sign in again.")
             }
             throw Failure(errorDescription: "The backend answered with error \(http.statusCode).")
         }

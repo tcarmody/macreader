@@ -15,7 +15,7 @@ enum MobileBackgroundRefresh {
 
     /// Asks iOS for a turn. Called each time the app leaves the screen.
     static func schedule() {
-        guard KeychainService.shared.hasBackendAPIKey else { return }
+        guard KeychainService.shared.hasBackendCredential else { return }
         let request = BGAppRefreshTaskRequest(identifier: taskIdentifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: minimumInterval)
         // Refused in the Simulator and when Background App Refresh is off.
@@ -25,7 +25,7 @@ enum MobileBackgroundRefresh {
     /// Loads what the app shows first. The requests match the ones the app
     /// makes, so the saved replies are the ones it will look for.
     static func run() async {
-        guard KeychainService.shared.hasBackendAPIKey else { return }
+        guard KeychainService.shared.hasBackendCredential else { return }
         schedule()
         let client = APIClient()
         let limit = AppState.articlesPageSize

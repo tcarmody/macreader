@@ -197,6 +197,16 @@ class AppState: ObservableObject {
 
     // Recreated when the backend API key changes (see reconnectBackend()).
     var apiClient: APIClient
+
+    // MARK: - Account (see AppState+Account.swift)
+
+    /// The role and paid features of the signed-in account.
+    @Published var account: AccountStatus = .assumed(for: BackendCredential.stored())
+    /// An admin looking at the app as a reader would see it.
+    @Published var viewAsReader: Bool = UserDefaults.standard.bool(forKey: APIClient.viewAsReaderKey)
+    /// The backend refused the reader's session: time to sign in again.
+    @Published var sessionExpired: Bool = false
+    let webSignIn = WebSignIn()
     #if os(macOS)
     let server: PythonServer
     #endif
