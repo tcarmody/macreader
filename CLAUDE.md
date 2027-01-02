@@ -4,7 +4,7 @@ DataPoints is an RSS reader with AI-powered summarization. It has a Python FastA
 
 Names: **Data Points** is the whole project (this reader, Composer, and the shared package). The Mac app in this repo is **Reader** (`Reader.app`, SwiftPM package `app/Reader/`); it was called DataPointsAI until December 2026. Its bundle identifier (`com.tcarmody.DataPointsAI`), Keychain service, and on-disk folders (`Application Support/Data Points AI/`, `~/Documents/Data Points AI Newsletters/`) keep the old name so existing settings, keys, and data carry over.
 
-Other docs: [DOCTRINE.md](DOCTRINE.md) (architecture decisions and why), [DEPLOYMENT.md](DEPLOYMENT.md), [MACAPP.md](MACAPP.md) (the Mac app's UI decisions), [IOSAPP.md](IOSAPP.md) (the iOS app's), [PLANS.md](PLANS.md) and [FEATURETODOS.md](FEATURETODOS.md) (what's queued), and [docs/history/](docs/history/) (finished plans, kept for their reasoning).
+Other docs: [DOCTRINE.md](DOCTRINE.md) (architecture decisions and why), [DEPLOYMENT.md](DEPLOYMENT.md), [MACAPP.md](MACAPP.md) (the Mac app's UI decisions), [IOSAPP.md](IOSAPP.md) (the iOS app's), [WINAPP.md](WINAPP.md) (the Windows app's), [PLANS.md](PLANS.md) and [FEATURETODOS.md](FEATURETODOS.md) (what's queued), and [docs/history/](docs/history/) (finished plans, kept for their reasoning).
 
 ## Python Environment
 
@@ -43,6 +43,7 @@ A change to any of these is made in that repo, released as a new tag, then picke
   - `tests/`: Pytest test suite
 - **web/**: React PWA frontend (Vite + Tailwind + TanStack Query + Zustand)
 - **app/**: macOS SwiftUI application — a SwiftPM package in `app/Reader/` (no `.xcodeproj`). The app's code is the library target `ReaderKit` (sources in `app/Reader/Reader/`), so an iOS app can build from the same module; the `Reader` executable is only `ReaderMac/main.swift`. Tests import `ReaderKit`. The iPhone and iPad app is the same module: its views are in `app/Reader/Reader/iOS/`, Mac-only files are fenced with `#if os(macOS)`, and `app/Reader/ReaderiOS/` holds its entry point and XcodeGen project file (`make ios`; see IOSAPP.md)
+- **windows/**: Reader for Windows, a WinUI 3 app in C#. `Reader.Core` (API client, models, view models; plain .NET, so `dotnet test windows/Reader.Core.Tests` runs on Linux) and `Reader.Windows` (XAML; compiles only on Windows, checked by the "Reader for Windows" job). See WINAPP.md
 - **data/**: SQLite database (`articles.db`) and Tantivy full-text search index (`tantivy_index/`)
 
 ## Building & Running
