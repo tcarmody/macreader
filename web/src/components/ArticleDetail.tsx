@@ -45,6 +45,7 @@ import {
   useFetchContent,
   useExtractFromHtml,
   useSummarizeArticle,
+  useCapabilities,
   useFindRelatedLinks,
   usePromoteToComposer,
   useChatHistory,
@@ -79,6 +80,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
   const { data: article, isLoading } = useArticle(selectedArticleId)
   const { data: authStatus } = useAuthStatus()
   const isAdmin = authStatus?.is_admin ?? false
+  const can = useCapabilities()
   const markRead = useMarkArticleRead()
   const toggleBookmark = useToggleBookmark()
   const featureArticle = useFeatureArticle()
@@ -339,15 +341,25 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
   }
 
   const handleTabClick = (id: DetailTab) => {
-    if (id === 'ai' && !hasSummary && !summarize.isPending) {
+    if (id === 'ai' && !hasSummary && !summarize.isPending && can.summarize) {
       handleSummarize()
-    } else if (id === 'related' && relatedCount === 0 && !findRelated.isPending && !hasTriggeredRelated) {
+    } else if (id === 'related' && relatedCount === 0 && !findRelated.isPending && !hasTriggeredRelated && can.related) {
       handleFindRelated()
     }
     setActiveTab(id)
   }
 
-  const tabs: {
+  // A generated section shows when there is something in it to read, or when
+  // this account may make it. A reader without the capability never sees an
+  // empty section with a button the backend would refuse.
+  const sectionVisible: Record<InspectorTab, boolean> = {
+    ai: !!hasSummary || can.summarize,
+    related: relatedCount > 0 || can.related,
+    chat: can.ask || !!chatHistory?.has_chat,
+  }
+  const visibleSections = (['ai', 'related', 'chat'] as const).filter((id) => sectionVisible[id])
+
+  const allTabs: {
     id: DetailTab
     label: string
     dot?: boolean
@@ -376,6 +388,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
       disabled: !hasSummary,
     },
   ]
+  const tabs = allTabs.filter((tab) => tab.id === 'article' || sectionVisible[tab.id])
 
   const articleHeader = (
     <header className="max-w-3xl mx-auto px-8 pt-6 pb-4">
@@ -483,20 +496,22 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
 
       <Separator orientation="vertical" className="h-6 mx-1" />
 
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={handleSummarizeVerb}
-        disabled={summarize.isPending}
-        title={hasSummary ? 'Show the summary' : 'Summarize this article'}
-      >
-        {summarize.isPending ? (
-          <Loader2 className={cn(iconClass, "animate-spin")} />
-        ) : (
-          <Text className={iconClass} />
-        )}
-        {verbLabel(summarize.isPending ? 'Summarizing…' : hasSummary ? 'Summary' : 'Summarize')}
-      </Button>
+      {sectionVisible.ai && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleSummarizeVerb}
+          disabled={summarize.isPending}
+          title={hasSummary ? 'Show the summary' : 'Summarize this article'}
+        >
+          {summarize.isPending ? (
+            <Loader2 className={cn(iconClass, "animate-spin")} />
+          ) : (
+            <Text className={iconClass} />
+          )}
+          {verbLabel(summarize.isPending ? 'Summarizing…' : hasSummary ? 'Summary' : 'Summarize')}
+        </Button>
+      )}
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -735,6 +750,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
       <ArticleChat
         articleId={article.id}
         isExpanded={true}
+        readOnly={!can.ask}
       />
     </div>
   ) : (
@@ -934,7 +950,7 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
           style={{ width: INSPECTOR_WIDTH }}
         >
           <div role="tablist" aria-label="Inspector section" className="m-2 flex gap-0.5 p-0.5 rounded-md border border-input bg-muted/30 shrink-0">
-            {(['ai', 'related', 'chat'] as const).map((id) => (
+            {visibleSections.map((id) => (
               <button
                 key={id}
                 role="tab"
@@ -953,7 +969,15 @@ export function ArticleDetail({ inspector = false }: ArticleDetailProps = {}) {
             ))}
           </div>
           <ScrollArea className="flex-1 border-t border-border">
-            {sections[inspectorTab]}
+            {sectionVisible[inspectorTab]
+              ? sections[inspectorTab]
+              : visibleSections.length > 0
+                ? sections[visibleSections[0]]
+                : (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    Nothing here for this story yet.
+                  </p>
+                )}
           </ScrollArea>
         </aside>
       )}

@@ -5,14 +5,17 @@ Provides OAuth2 authentication via Google and GitHub providers.
 Uses signed cookies for session management.
 """
 
+import base64
+import hashlib
 import logging
 import secrets
 import time
+from urllib.parse import urlencode
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from authlib.integrations.starlette_client import OAuth
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from pydantic import BaseModel
@@ -34,6 +37,27 @@ _state_serializer: Optional[URLSafeTimedSerializer] = None
 
 # How long a login has to make it through the provider round-trip.
 STATE_MAX_AGE = 600
+
+# Native apps (no browser cookie, no web origin) sign in through the same
+# provider round-trip, then come back to their own URL scheme. The callback
+# never puts a session token in that URL: another app can claim a custom
+# scheme, and URLs end up in logs. It sends a one-time code instead, which the
+# app exchanges at POST /auth/token together with a verifier only it holds
+# (the same idea as OAuth's PKCE). A client not in this table can't be sent
+# anywhere, so the `client` parameter can't be used as an open redirect.
+NATIVE_REDIRECTS: dict[str, str] = {
+    "apple": "reader://auth",  # Reader on Mac, iPhone and iPad
+}
+
+# How long the app has to exchange its one-time code.
+LOGIN_CODE_MAX_AGE = 120
+
+# Codes already exchanged (id -> when it can be forgotten). In memory is
+# enough: the backend runs as a single instance, and a restart only makes
+# pending codes (at most two minutes old) fail, which means signing in again.
+_used_login_codes: dict[str, float] = {}
+
+_code_serializer: Optional[URLSafeTimedSerializer] = None
 
 
 def get_serializer() -> URLSafeTimedSerializer:
@@ -89,6 +113,51 @@ def setup_oauth():
         logger.info("GitHub OAuth configured")
 
 
+def get_code_serializer() -> URLSafeTimedSerializer:
+    """Serializer for native one-time login codes. Its own salt, so a code can
+    never be presented as a session token or as OAuth state."""
+    global _code_serializer
+    if _code_serializer is None:
+        if not config.SESSION_SECRET:
+            raise HTTPException(
+                status_code=500,
+                detail="SESSION_SECRET not configured"
+            )
+        _code_serializer = URLSafeTimedSerializer(
+            config.SESSION_SECRET, salt="datapoints-native-login-code"
+        )
+    return _code_serializer
+
+
+def is_email_allowed(email: str) -> bool:
+    """Whether this address may sign in: on the invite list, or no list is set.
+
+    OAUTH_ALLOWED_EMAILS holds exact addresses (user@example.com) and domain
+    wildcards (*@example.com). Checked at sign-in and again on every request,
+    so taking someone off the list cuts off the tokens they already hold.
+    """
+    if not config.OAUTH_ALLOWED_EMAILS:
+        return True
+    email_lower = email.lower()
+    email_domain = email_lower.split("@")[-1]
+    for pattern in config.OAUTH_ALLOWED_EMAILS.split(","):
+        pattern = pattern.strip().lower()
+        if not pattern:
+            continue
+        if pattern.startswith("*@"):
+            if email_domain == pattern[2:]:
+                return True
+        elif email_lower == pattern:
+            return True
+    return False
+
+
+def _challenge_for(verifier: str) -> str:
+    """The S256 challenge for a verifier (base64url of its SHA-256, unpadded)."""
+    digest = hashlib.sha256(verifier.encode("ascii", "ignore")).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+
+
 class UserSession(BaseModel):
     """User session data stored in cookie."""
     email: str
@@ -104,6 +173,9 @@ class OAuthStatus(BaseModel):
     github_enabled: bool
     user: Optional[UserSession] = None
     is_admin: bool = False
+    # Paid features this caller may start: "ask", "related", "summarize".
+    # Clients show those controls by capability, not by is_admin.
+    capabilities: dict[str, bool] = {}
 
 
 def create_session_cookie(user: UserSession, response: Response) -> None:
@@ -127,7 +199,18 @@ def create_session_cookie(user: UserSession, response: Response) -> None:
 
 
 def get_session_from_cookie(request: Request) -> Optional[UserSession]:
-    """Extract and validate session from cookie or Authorization header."""
+    """Extract and validate session from cookie or Authorization header.
+
+    A valid session whose address has since left the invite list is refused.
+    """
+    session = _read_session(request)
+    if session and not is_email_allowed(session.email):
+        logger.info("Session refused: address is no longer on the invite list")
+        return None
+    return session
+
+
+def _read_session(request: Request) -> Optional[UserSession]:
     # First try Authorization header (for cross-origin requests where cookies don't work)
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
@@ -209,19 +292,26 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.get("/status")
-async def auth_status(request: Request) -> OAuthStatus:
+async def auth_status(
+    request: Request,
+    x_api_key: Optional[str] = Header(default=None),
+) -> OAuthStatus:
     """Get authentication status and available providers."""
+    from .auth import CAPABILITIES, is_admin_email
+
     user = get_session_from_cookie(request)
 
     # Determine admin status
     is_admin = False
     if user:
-        if not config.ADMIN_EMAILS:
-            is_admin = True
-        else:
-            is_admin = user.email.lower() in config.ADMIN_EMAILS
+        is_admin = is_admin_email(user.email)
     elif not config.OAUTH_ENABLED:
         # Dev mode or API key only - treat as admin
+        is_admin = True
+    elif x_api_key and config.AUTH_API_KEY and secrets.compare_digest(
+        x_api_key, config.AUTH_API_KEY
+    ):
+        # The shared key is the curator's, with OAuth on or off.
         is_admin = True
 
     return OAuthStatus(
@@ -230,14 +320,34 @@ async def auth_status(request: Request) -> OAuthStatus:
         github_enabled=bool(config.GITHUB_CLIENT_ID and config.GITHUB_CLIENT_SECRET),
         user=user,
         is_admin=is_admin,
+        # Admin-only for now; see auth.capabilities_for for what's planned.
+        capabilities={name: is_admin for name in CAPABILITIES},
     )
 
 
 @router.get("/login/{provider}")
-async def login(provider: str, request: Request):
-    """Initiate OAuth login flow."""
+async def login(
+    provider: str,
+    request: Request,
+    client_app: Optional[str] = Query(default=None, alias="client"),
+    code_challenge: Optional[str] = None,
+):
+    """Initiate OAuth login flow.
+
+    A native app passes `client` (a key of NATIVE_REDIRECTS) and
+    `code_challenge` (S256 of a verifier it keeps), and is sent back to its own
+    URL scheme with a one-time code to exchange at POST /auth/token.
+    """
     if provider not in ("google", "github"):
         raise HTTPException(status_code=400, detail=f"Unknown provider: {provider}")
+
+    native: dict[str, str] = {}
+    if client_app is not None:
+        if client_app not in NATIVE_REDIRECTS:
+            raise HTTPException(status_code=400, detail=f"Unknown client: {client_app}")
+        if not code_challenge or not 43 <= len(code_challenge) <= 128:
+            raise HTTPException(status_code=400, detail="code_challenge is required for app sign-in")
+        native = {"client": client_app, "challenge": code_challenge}
 
     client = oauth.create_client(provider)
     if not client:
@@ -265,7 +375,7 @@ async def login(provider: str, request: Request):
 
     # State doubles as CSRF protection: unguessable, signed, and timestamped.
     state = get_state_serializer().dumps(
-        {"provider": provider, "redirect_uri": redirect_uri, **extras}
+        {"provider": provider, "redirect_uri": redirect_uri, **extras, **native}
     )
 
     return await client.authorize_redirect(
@@ -326,6 +436,24 @@ def _restore_oauth_state(request: Request, provider: str) -> None:
     request.session[key] = {"data": data, "exp": time.time() + STATE_MAX_AGE}
 
 
+def _native_login(request: Request, provider: str) -> Optional[dict[str, str]]:
+    """The app and challenge sealed into `state` by login(), or None for a web
+    login. Read from the signed state, never from the callback's own query, so
+    the caller of the callback can't choose where the code goes."""
+    try:
+        payload = get_state_serializer().loads(
+            request.query_params.get("state", ""), max_age=STATE_MAX_AGE
+        )
+    except Exception:
+        return None
+    if not isinstance(payload, dict) or payload.get("provider") != provider:
+        return None
+    client_app, challenge = payload.get("client"), payload.get("challenge")
+    if client_app in NATIVE_REDIRECTS and challenge:
+        return {"client": client_app, "challenge": challenge}
+    return None
+
+
 @router.get("/callback/{provider}")
 async def oauth_callback(provider: str, request: Request):
     """Handle OAuth callback and create session."""
@@ -382,32 +510,21 @@ async def oauth_callback(provider: str, request: Request):
             detail="Could not retrieve email from OAuth provider"
         )
 
-    # Check if email is in allowed list (if configured)
-    # Supports exact emails (user@example.com) and domain wildcards (*@example.com)
-    if config.OAUTH_ALLOWED_EMAILS:
-        allowed = [e.strip().lower() for e in config.OAUTH_ALLOWED_EMAILS.split(",")]
-        email_lower = email.lower()
-        email_domain = email_lower.split("@")[-1]
+    # Native sign-in: which app started this, and the challenge it sent.
+    native = _native_login(request, provider)
 
-        is_allowed = False
-        for pattern in allowed:
-            if pattern.startswith("*@"):
-                # Domain wildcard: *@example.com matches any email from that domain
-                allowed_domain = pattern[2:]  # Remove "*@" prefix
-                if email_domain == allowed_domain:
-                    is_allowed = True
-                    break
-            elif email_lower == pattern:
-                # Exact email match
-                is_allowed = True
-                break
-
-        if not is_allowed:
-            logger.warning(f"OAuth login rejected for email: {email}")
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied. Email not in allowed list."
+    # Check the invite list (if configured)
+    if not is_email_allowed(email):
+        logger.warning(f"OAuth login rejected for email: {email}")
+        if native:
+            return RedirectResponse(
+                url=f"{NATIVE_REDIRECTS[native['client']]}?{urlencode({'error': 'not_invited'})}",
+                status_code=302,
             )
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied. Email not in allowed list."
+        )
 
     # Create session
     user = UserSession(
@@ -416,6 +533,19 @@ async def oauth_callback(provider: str, request: Request):
         provider=provider,
         created_at=datetime.now(timezone.utc).isoformat(),
     )
+
+    if native:
+        # A native app gets a one-time code, never the token, in its URL.
+        code = get_code_serializer().dumps({
+            "user": user.model_dump(),
+            "challenge": native["challenge"],
+            "id": secrets.token_urlsafe(16),
+        })
+        logger.info(f"OAuth login successful: {email} via {provider} ({native['client']} app)")
+        return RedirectResponse(
+            url=f"{NATIVE_REDIRECTS[native['client']]}?{urlencode({'code': code})}",
+            status_code=302,
+        )
 
     # Create session token
     serializer = get_serializer()
@@ -434,6 +564,80 @@ async def oauth_callback(provider: str, request: Request):
 
     logger.info(f"OAuth login successful: {email} via {provider}")
     return response
+
+
+class TokenRequest(BaseModel):
+    """A native app's exchange of its one-time code."""
+    code: str
+    code_verifier: str
+
+
+class TokenResponse(BaseModel):
+    """A session token for the Authorization: Bearer header."""
+    token: str
+    expires_in: int
+    user: UserSession
+    is_admin: bool
+
+
+def _token_response(user: UserSession) -> TokenResponse:
+    from .auth import is_admin_email
+
+    return TokenResponse(
+        token=get_serializer().dumps(user.model_dump()),
+        expires_in=config.SESSION_MAX_AGE,
+        user=user,
+        is_admin=is_admin_email(user.email),
+    )
+
+
+@router.post("/token")
+async def exchange_login_code(body: TokenRequest) -> TokenResponse:
+    """Exchange a native app's one-time login code for a session token.
+
+    The code works once, for two minutes, and only with the verifier whose
+    challenge the app sent when it started the login.
+    """
+    invalid = HTTPException(status_code=400, detail="Invalid or expired login code")
+    try:
+        payload = get_code_serializer().loads(body.code, max_age=LOGIN_CODE_MAX_AGE)
+        user = UserSession(**payload["user"])
+        challenge, code_id = payload["challenge"], payload["id"]
+    except HTTPException:
+        raise
+    except Exception:
+        raise invalid
+
+    if not secrets.compare_digest(_challenge_for(body.code_verifier), challenge):
+        raise invalid
+
+    now = time.time()
+    for used, forget_at in list(_used_login_codes.items()):
+        if forget_at < now:
+            _used_login_codes.pop(used, None)
+    if code_id in _used_login_codes:
+        logger.warning("Login code presented twice")
+        raise invalid
+    _used_login_codes[code_id] = now + LOGIN_CODE_MAX_AGE + 60
+
+    if not is_email_allowed(user.email):
+        raise HTTPException(status_code=403, detail="Access denied. Email not in allowed list.")
+
+    return _token_response(user)
+
+
+@router.post("/refresh")
+async def refresh_token(request: Request) -> TokenResponse:
+    """Trade a still-valid session token for a fresh one.
+
+    Tokens last SESSION_MAX_AGE and can't be extended, so an app calls this
+    now and then (on launch, say) to stay signed in. An expired token, or one
+    whose address has left the invite list, gets 401 and the app signs in again.
+    """
+    user = get_session_from_cookie(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated. Please login.")
+    return _token_response(user)
 
 
 @router.post("/logout")

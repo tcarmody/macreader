@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, HTTPException, Query, UploadFile
 
-from ..auth import verify_api_key, get_current_user
+from ..auth import verify_api_key, get_current_user, has_capability, require_capability
 from ..config import state, get_db, config
 from ..services.summarizer_selection import select_summarizer
 from ..database import Database
@@ -47,6 +47,16 @@ def ensure_uploads_dir() -> Path:
     """Ensure uploads directory exists."""
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     return UPLOADS_DIR
+
+
+def allowed_auto_summarize(
+    auto_summarize: bool = Query(default=False, description="Automatically summarize after saving"),
+    db: Database = Depends(get_db),
+    user_id: int = Depends(get_current_user),
+) -> bool:
+    """The `auto_summarize` flag, honored only for a user who may start
+    summaries. Anyone else still gets the item saved, just not summarized."""
+    return auto_summarize and has_capability(db, user_id, "summarize")
 
 
 def schedule_auto_summarize(
@@ -138,7 +148,7 @@ async def add_url_to_library(
     db: Annotated[Database, Depends(get_db)],
     user_id: Annotated[int, Depends(get_current_user)],
     background_tasks: BackgroundTasks,
-    auto_summarize: bool = Query(default=False, description="Automatically summarize after fetching")
+    auto_summarize: bool = Depends(allowed_auto_summarize)
 ) -> StandaloneItemDetailResponse:
     """Add a URL to the library."""
     if not state.fetcher:
@@ -206,7 +216,7 @@ async def upload_file_to_library(
     db: Database = Depends(get_db),
     user_id: int = Depends(get_current_user),
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    auto_summarize: bool = Query(default=False, description="Automatically summarize after extraction")
+    auto_summarize: bool = Depends(allowed_auto_summarize)
 ) -> StandaloneItemDetailResponse:
     """Upload a file to the library (PDF, DOCX, TXT, MD, HTML)."""
     if not file.filename:
@@ -350,6 +360,7 @@ async def summarize_standalone_item(
     db: Annotated[Database, Depends(get_db)],
     user_id: Annotated[int, Depends(get_current_user)],
     background_tasks: BackgroundTasks,
+    _can: Annotated[int, Depends(require_capability("summarize"))],
     x_preferred_provider: Annotated[str | None, Header()] = None,
 ) -> dict:
     """Generate or regenerate summary for a standalone item."""
@@ -381,7 +392,8 @@ async def find_related_links(
     item_id: int,
     db: Annotated[Database, Depends(get_db)],
     user_id: Annotated[int, Depends(get_current_user)],
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    _can: Annotated[int, Depends(require_capability("related"))],
 ) -> dict:
     """Find related links for a library item using Exa neural search."""
     if not state.exa_service:
@@ -481,7 +493,7 @@ async def import_newsletters(
     db: Database = Depends(get_db),
     user_id: int = Depends(get_current_user),
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    auto_summarize: bool = Query(default=False, description="Automatically summarize after import")
+    auto_summarize: bool = Depends(allowed_auto_summarize)
 ) -> NewsletterImportResponse:
     """
     Import newsletter emails from .eml files.
@@ -511,7 +523,7 @@ async def import_newsletter_raw(
     db: Database = Depends(get_db),
     user_id: int = Depends(get_current_user),
     background_tasks: BackgroundTasks = BackgroundTasks(),
-    auto_summarize: bool = Query(default=False, description="Automatically summarize after import")
+    auto_summarize: bool = Depends(allowed_auto_summarize)
 ) -> StandaloneItemDetailResponse:
     """
     Import a newsletter from raw .eml content (e.g., from clipboard).

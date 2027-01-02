@@ -343,3 +343,205 @@ class TestOAuthWithAPIKey:
         """Requests without any auth should be rejected."""
         response = client_with_both.get("/feeds")
         assert response.status_code == 401
+
+
+class TestNativeAppSignIn:
+    """
+    A native app signs in through the same Google round-trip, comes back to its
+    own URL scheme with a one-time code, and exchanges the code (plus a verifier
+    only it holds) for a session token. The token never travels in a URL.
+    """
+
+    oauth_client = TestOAuthStateWithoutCookie.oauth_client
+
+    VERIFIER = "v" * 64
+
+    @pytest.fixture(autouse=True)
+    def _fresh_code_state(self, monkeypatch):
+        monkeypatch.setattr(oauth_module, "_code_serializer", None)
+        monkeypatch.setattr(oauth_module, "_used_login_codes", {})
+        monkeypatch.setattr(config, "ADMIN_EMAILS", {"admin@example.com"})
+
+    def _sign_in(self, client, verifier: str | None = None) -> str:
+        """Run the login and callback as the app would; return the one-time code."""
+        challenge = oauth_module._challenge_for(verifier or self.VERIFIER)
+        response = client.get(
+            f"/auth/login/google?client=apple&code_challenge={challenge}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 302, response.text
+        state_token = parse_qs(urlparse(response.headers["location"]).query)["state"][0]
+        client.cookies.clear()  # the system sign-in sheet shares no cookies with the app
+        response = client.get(
+            f"/auth/callback/google?code=test-code&state={state_token}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 302, response.text
+        location = urlparse(response.headers["location"])
+        assert f"{location.scheme}://{location.netloc}" == "reader://auth"
+        assert "auth_token" not in response.headers["location"]
+        assert "set-cookie" not in response.headers or "session=" not in response.headers["set-cookie"]
+        return parse_qs(location.query)["code"][0]
+
+    def test_code_exchanges_for_a_working_reader_token(self, oauth_client):
+        code = self._sign_in(oauth_client)
+        response = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": self.VERIFIER}
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["user"]["email"] == "reader@example.com"
+        assert body["is_admin"] is False
+
+        headers = {"Authorization": f"Bearer {body['token']}"}
+        status = oauth_client.get("/auth/status", headers=headers).json()
+        assert status["user"]["email"] == "reader@example.com"
+        assert status["is_admin"] is False
+        assert oauth_client.get("/feeds", headers=headers).status_code == 200
+
+    def test_code_works_only_once(self, oauth_client):
+        code = self._sign_in(oauth_client)
+        payload = {"code": code, "code_verifier": self.VERIFIER}
+        assert oauth_client.post("/auth/token", json=payload).status_code == 200
+        assert oauth_client.post("/auth/token", json=payload).status_code == 400
+
+    def test_code_needs_the_apps_verifier(self, oauth_client):
+        """Another app that intercepts the reader:// URL can't use the code."""
+        code = self._sign_in(oauth_client)
+        response = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": "x" * 64}
+        )
+        assert response.status_code == 400
+        # ...and the failed try doesn't burn the code for the real app.
+        response = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": self.VERIFIER}
+        )
+        assert response.status_code == 200
+
+    def test_code_expires(self, oauth_client, monkeypatch):
+        code = self._sign_in(oauth_client)
+        monkeypatch.setattr(oauth_module, "LOGIN_CODE_MAX_AGE", -1)
+        response = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": self.VERIFIER}
+        )
+        assert response.status_code == 400
+
+    def test_code_is_not_a_session_token(self, oauth_client):
+        code = self._sign_in(oauth_client)
+        response = oauth_client.get("/feeds", headers={"Authorization": f"Bearer {code}"})
+        assert response.status_code == 401
+
+    def test_session_token_is_not_a_code(self, oauth_client):
+        token = oauth_module.get_serializer().dumps(
+            {"email": "reader@example.com", "provider": "google", "created_at": "now"}
+        )
+        response = oauth_client.post(
+            "/auth/token", json={"code": token, "code_verifier": self.VERIFIER}
+        )
+        assert response.status_code == 400
+
+    def test_unknown_client_is_refused(self, oauth_client):
+        """`client` picks from a fixed table; it can't name a redirect target."""
+        challenge = oauth_module._challenge_for(self.VERIFIER)
+        response = oauth_client.get(
+            f"/auth/login/google?client=https://evil.example&code_challenge={challenge}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 400
+
+    def test_app_sign_in_needs_a_challenge(self, oauth_client):
+        response = oauth_client.get("/auth/login/google?client=apple", follow_redirects=False)
+        assert response.status_code == 400
+
+    def test_web_login_is_unchanged(self, oauth_client):
+        response = oauth_client.get("/auth/login/google", follow_redirects=False)
+        state_token = parse_qs(urlparse(response.headers["location"]).query)["state"][0]
+        response = oauth_client.get(
+            f"/auth/callback/google?code=test-code&state={state_token}",
+            follow_redirects=False,
+        )
+        assert response.headers["location"].startswith("https://app.example.com?auth_token=")
+
+    def test_uninvited_address_is_sent_back_with_an_error(self, oauth_client, monkeypatch):
+        monkeypatch.setattr(config, "OAUTH_ALLOWED_EMAILS", "someone-else@example.com")
+        challenge = oauth_module._challenge_for(self.VERIFIER)
+        response = oauth_client.get(
+            f"/auth/login/google?client=apple&code_challenge={challenge}",
+            follow_redirects=False,
+        )
+        state_token = parse_qs(urlparse(response.headers["location"]).query)["state"][0]
+        response = oauth_client.get(
+            f"/auth/callback/google?code=test-code&state={state_token}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 302
+        assert response.headers["location"] == "reader://auth?error=not_invited"
+
+    def test_refresh_gives_a_new_token(self, oauth_client):
+        code = self._sign_in(oauth_client)
+        token = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": self.VERIFIER}
+        ).json()["token"]
+        response = oauth_client.post(
+            "/auth/refresh", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        fresh = response.json()["token"]
+        assert oauth_client.get(
+            "/feeds", headers={"Authorization": f"Bearer {fresh}"}
+        ).status_code == 200
+
+    def test_refresh_needs_a_valid_token(self, oauth_client):
+        assert oauth_client.post("/auth/refresh").status_code == 401
+        assert oauth_client.post(
+            "/auth/refresh", headers={"Authorization": "Bearer nonsense"}
+        ).status_code == 401
+
+    def test_leaving_the_invite_list_cuts_off_a_token(self, oauth_client, monkeypatch):
+        code = self._sign_in(oauth_client)
+        token = oauth_client.post(
+            "/auth/token", json={"code": code, "code_verifier": self.VERIFIER}
+        ).json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        assert oauth_client.get("/feeds", headers=headers).status_code == 200
+
+        monkeypatch.setattr(config, "OAUTH_ALLOWED_EMAILS", "someone-else@example.com")
+        assert oauth_client.get("/feeds", headers=headers).status_code == 401
+        assert oauth_client.post("/auth/refresh", headers=headers).status_code == 401
+
+
+class TestAdminFailsClosedWithSignIn:
+    """With Google or GitHub sign-in on, an empty ADMIN_EMAILS makes no OAuth
+    user an admin. With sign-in off (local development), everyone still is."""
+
+    oauth_client = TestOAuthStateWithoutCookie.oauth_client
+
+    def _token(self, email: str) -> dict:
+        token = oauth_module.get_serializer().dumps(
+            {"email": email, "name": "R", "provider": "google", "created_at": "now"}
+        )
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_empty_admin_list_makes_no_signed_in_user_an_admin(self, oauth_client, monkeypatch):
+        monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+        headers = self._token("reader@example.com")
+        assert oauth_client.get("/auth/status", headers=headers).json()["is_admin"] is False
+        assert oauth_client.post("/feeds/refresh", headers=headers).status_code == 403
+
+    def test_listed_admin_is_an_admin(self, oauth_client, monkeypatch):
+        monkeypatch.setattr(config, "ADMIN_EMAILS", {"admin@example.com"})
+        headers = self._token("admin@example.com")
+        assert oauth_client.get("/auth/status", headers=headers).json()["is_admin"] is True
+        assert oauth_client.post("/feeds/refresh", headers=headers).status_code == 200
+
+    def test_api_key_is_an_admin_with_sign_in_on(self, oauth_client, monkeypatch):
+        monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+        monkeypatch.setattr(config, "AUTH_API_KEY", "the-shared-key")
+        headers = {"X-API-Key": "the-shared-key"}
+        assert oauth_client.get("/auth/status", headers=headers).json()["is_admin"] is True
+        assert oauth_client.post("/feeds/refresh", headers=headers).status_code == 200
+
+    def test_sign_in_off_keeps_everyone_an_admin(self):
+        from backend.auth import is_admin_email
+        assert config.OAUTH_ENABLED is False
+        assert is_admin_email("anyone@example.com") is (not config.ADMIN_EMAILS)

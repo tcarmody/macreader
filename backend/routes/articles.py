@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 
-from ..auth import verify_api_key, get_current_user, require_admin, viewer_is_admin
+from ..auth import verify_api_key, get_current_user, require_admin, require_capability, viewer_is_admin
 from ..config import state, get_db
 from ..services.summarizer_selection import select_summarizer
 from ..database import Database
@@ -541,6 +541,7 @@ async def summarize_article_endpoint(
     background_tasks: BackgroundTasks,
     user_id: Annotated[int, Depends(get_current_user)],
     viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
+    _can: Annotated[int, Depends(require_capability("summarize"))],
     x_preferred_provider: Annotated[str | None, Header()] = None,
 ) -> dict:
     """Generate or regenerate summary for an article."""
@@ -645,6 +646,7 @@ async def find_related_links(
     background_tasks: BackgroundTasks,
     user_id: Annotated[int, Depends(get_current_user)],
     viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
+    _can: Annotated[int, Depends(require_capability("related"))],
 ) -> dict:
     """Find related links for an article using Exa neural search."""
     article = require_article(db.get_article(article_id))

@@ -37,6 +37,7 @@ import {
   useUploadLibraryFile,
   useDeleteLibraryItem,
   useSummarizeLibraryItem,
+  useCapabilities,
   useFindRelatedLinksForLibraryItem,
   usePromoteToComposer,
   useToggleLibraryItemRead,
@@ -283,6 +284,7 @@ export function LibraryItemDetail() {
   const deleteItem = useDeleteLibraryItem()
   const summarize = useSummarizeLibraryItem()
   const findRelated = useFindRelatedLinksForLibraryItem()
+  const can = useCapabilities()
   const promoteToComposer = usePromoteToComposer()
   const toggleRead = useToggleLibraryItemRead()
   const toggleBookmark = useToggleLibraryItemBookmark()
@@ -436,7 +438,7 @@ export function LibraryItemDetail() {
 
         <Separator orientation="vertical" className="h-6" />
 
-        <Button
+        {(can.summarize || hasSummary) && <Button
           variant="ghost"
           size="sm"
           onClick={handleSummarize}
@@ -448,9 +450,9 @@ export function LibraryItemDetail() {
             <Text className={cn('h-4 w-4 mr-1', hasSummary && 'text-purple-500')} />
           )}
           {hasSummary ? 'Summarized' : 'Summarize'}
-        </Button>
+        </Button>}
 
-        <Button
+        {(can.related || (!!item.related_links && item.related_links.length > 0)) && <Button
           variant="ghost"
           size="sm"
           onClick={handleFindRelated}
@@ -467,7 +469,7 @@ export function LibraryItemDetail() {
             />
           )}
           {item.related_links && item.related_links.length > 0 ? 'Related' : 'Find Related'}
-        </Button>
+        </Button>}
 
         <div className="ml-auto flex items-center gap-0.5">
           <Tooltip
@@ -617,7 +619,7 @@ export function LibraryItemDetail() {
           )}
 
           {/* Chat (requires summary) */}
-          {hasSummary && (
+          {hasSummary && can.ask && (
             <div className="mt-8">
               <ArticleChat
                 articleId={item.id}

@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ..auth import verify_api_key, get_current_user, viewer_is_admin
+from ..auth import verify_api_key, get_current_user, require_capability, viewer_is_admin
 from ..config import get_db, get_chat_service
 from ..database import Database
 from ..services.chat_service import ChatService
@@ -65,6 +65,7 @@ async def send_message(
     chat_service: Annotated[ChatService | None, Depends(get_chat_service)],
     user_id: Annotated[int, Depends(get_current_user)],
     viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
+    _can: Annotated[int, Depends(require_capability("ask"))],
 ) -> ChatMessageResponse:
     """Send a message to chat about an article.
 
