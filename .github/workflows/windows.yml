@@ -57,6 +57,14 @@ jobs:
           dotnet publish windows/Reader.Windows/Reader.Windows.csproj
           -c Release -r win-arm64 -p:Platform=ARM64 -o publish/Reader-arm64
 
+      - name: List what was built
+        shell: pwsh
+        run: |
+          Get-ChildItem publish/Reader-x64 -Recurse -Include *.pri, *.xbf, *.exe, *.ico, *.png |
+            ForEach-Object { "{0,10}  {1}" -f $_.Length, (Resolve-Path -Relative $_.FullName) }
+          "{0} files, {1:N0} MB" -f (Get-ChildItem publish/Reader-x64 -Recurse -File).Count,
+            ((Get-ChildItem publish/Reader-x64 -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+
       # Starts the x64 app twice, once at the sign-in screen and once at the
       # reader, and fails if it exits or writes a crash log within 15 seconds.
       # A screenshot of each is kept with the build.
