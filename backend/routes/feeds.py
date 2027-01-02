@@ -161,7 +161,8 @@ async def bulk_delete_feeds(
 @router.post("/refresh")
 async def refresh_feeds(
     db: Annotated[Database, Depends(get_db)],
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """Trigger feed refresh (runs in background)."""
     if state.refresh_in_progress:
@@ -175,7 +176,8 @@ async def refresh_feeds(
 async def refresh_feed(
     feed_id: int,
     db: Annotated[Database, Depends(get_db)],
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """Refresh a specific feed."""
     feed = require_feed(db.get_feed(feed_id))
@@ -284,7 +286,8 @@ async def import_opml(
 
 @router.get("/export-opml")
 async def export_opml(
-    db: Annotated[Database, Depends(get_db)]
+    db: Annotated[Database, Depends(get_db)],
+    _admin: Annotated[int, Depends(require_admin)] = 0,
 ) -> dict:
     """
     Export all feeds as OPML.

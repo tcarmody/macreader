@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
-from ..auth import verify_api_key
+from ..auth import verify_api_key, require_admin
 from ..config import config, state, get_db
 from ..database import Database
 from ..gmail import (
@@ -46,7 +46,9 @@ _oauth_states: dict[str, bool] = {}
 
 
 @router.get("/auth/url")
-async def get_gmail_auth_url() -> GmailAuthURLResponse:
+async def get_gmail_auth_url(
+    _admin: int = Depends(require_admin),
+) -> GmailAuthURLResponse:
     """
     Get the Gmail OAuth authorization URL.
 
@@ -126,7 +128,8 @@ async def gmail_auth_callback(
 
 @router.get("/status")
 async def get_gmail_status(
-    db: Database = Depends(get_db)
+    db: Database = Depends(get_db),
+    _admin: int = Depends(require_admin),
 ) -> GmailStatusResponse:
     """Get Gmail connection status and configuration."""
     gmail_config = db.get_gmail_config()
@@ -147,7 +150,8 @@ async def get_gmail_status(
 
 @router.get("/labels")
 async def get_gmail_labels(
-    db: Database = Depends(get_db)
+    db: Database = Depends(get_db),
+    _admin: int = Depends(require_admin),
 ) -> GmailLabelResponse:
     """
     Get available Gmail labels/folders.
@@ -175,7 +179,8 @@ async def get_gmail_labels(
 @router.put("/config")
 async def update_gmail_config(
     request: GmailConfigUpdateRequest,
-    db: Database = Depends(get_db)
+    db: Database = Depends(get_db),
+    _admin: int = Depends(require_admin),
 ) -> GmailStatusResponse:
     """Update Gmail configuration settings."""
     gmail_config = db.get_gmail_config()
@@ -206,7 +211,8 @@ async def update_gmail_config(
 @router.post("/fetch")
 async def trigger_gmail_fetch(
     fetch_all: bool = Query(False, description="Fetch all emails, ignoring last fetched UID"),
-    db: Database = Depends(get_db)
+    db: Database = Depends(get_db),
+    _admin: int = Depends(require_admin),
 ) -> GmailFetchResponse:
     """
     Trigger an immediate fetch of newsletters from Gmail.
@@ -232,7 +238,8 @@ async def trigger_gmail_fetch(
 
 @router.delete("/disconnect")
 async def disconnect_gmail(
-    db: Database = Depends(get_db)
+    db: Database = Depends(get_db),
+    _admin: int = Depends(require_admin),
 ) -> dict:
     """
     Disconnect Gmail account.

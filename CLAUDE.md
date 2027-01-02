@@ -148,6 +148,7 @@ Tests use pytest with pytest-asyncio. Test files in `backend/tests/`:
 - `test_house_style.py` — the style fixes on summaries and briefs; tests that run the real tool skip without the `vendor/style` submodule
 - `test_auto_digest.py`, `test_brief_generator.py`, `test_story_groups.py` — newsletter pipeline tests
 - `test_feed_visibility.py` — admin vs. reader feed/article visibility
+- `test_reader_gates.py` — routes a signed-in reader must be refused (archive, refresh, Gmail, briefs, Composer), and by-id actions on stories a reader can't see
 - Fixtures in `conftest.py` provide in-memory test database and test client
 
 **Admin-sensitive tests must pin `ADMIN_EMAILS`.** It is empty by default, which means "no restriction" — every user, including one meant to stand in for a reader, resolves as admin and the assertions pass vacuously. Set it explicitly in the fixture (`monkeypatch.setattr(config, "ADMIN_EMAILS", {...})`), as `test_feed_visibility.py` does.

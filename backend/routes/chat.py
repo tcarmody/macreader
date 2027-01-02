@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ..auth import verify_api_key, get_current_user
+from ..auth import verify_api_key, get_current_user, viewer_is_admin
 from ..config import get_db, get_chat_service
 from ..database import Database
 from ..services.chat_service import ChatService
@@ -64,6 +64,7 @@ async def send_message(
     db: Annotated[Database, Depends(get_db)],
     chat_service: Annotated[ChatService | None, Depends(get_chat_service)],
     user_id: Annotated[int, Depends(get_current_user)],
+    viewer_admin: Annotated[bool, Depends(viewer_is_admin)],
 ) -> ChatMessageResponse:
     """Send a message to chat about an article.
 
@@ -73,6 +74,13 @@ async def send_message(
     # Validate message first (before checking service)
     if not request.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
+
+    # A reader may only ask about a story they can open: the answer quotes it.
+    from .articles import require_article_for_viewer
+    article = db.get_article(article_id)
+    if not article:
+        raise HTTPException(status_code=404, detail="Article not found")
+    require_article_for_viewer(article, db, viewer_admin, user_id)
 
     # Require chat service for sending messages
     if not chat_service:
